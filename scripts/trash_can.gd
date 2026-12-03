@@ -60,12 +60,14 @@ func _ready() -> void:
 
 
 func _on_body_entered(body: Node3D) -> void:
+	if not multiplayer.is_server():
+		return
 	if body is Popcorn and not body.collected:
 		body.collect(self)
 		_pay(1)
 
 
-## Ein Spieler leert seine Hand aus.
+## Nur auf dem Host: ein Spieler leert seine Hand aus.
 func deposit(count: int) -> void:
 	if count > 0:
 		_pay(count)
@@ -74,6 +76,11 @@ func deposit(count: int) -> void:
 func _pay(count: int) -> void:
 	var amount := count * GameState.POPCORN_VALUE
 	GameState.add_money(amount)
+	_show_pay.rpc(amount)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_pay(amount: int) -> void:
 	_float_text("+%d $" % amount)
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector3(1.12, 0.9, 1.12), 0.06)

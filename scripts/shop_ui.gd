@@ -56,7 +56,7 @@ func _ready() -> void:
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(240, 64)
 		button.add_theme_font_size_override("font_size", 26)
-		button.pressed.connect(_on_buy.bind(line))
+		button.pressed.connect(GameState.request_buy.bind(line))
 		row.add_child(button)
 		vbox.add_child(row)
 		_rows[line] = {"head": head, "desc": desc, "button": button}
@@ -73,6 +73,7 @@ func _ready() -> void:
 
 func open_shop() -> void:
 	visible = true
+	add_to_group("open_menu")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh()
 
@@ -81,6 +82,7 @@ func close_shop() -> void:
 	if not visible:
 		return
 	visible = false
+	remove_from_group("open_menu")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	closed.emit()
 
@@ -107,9 +109,6 @@ func _refresh() -> void:
 			row.button.text = "%s (%d $)" % [nxt.name, nxt.cost]
 			row.button.disabled = not GameState.can_afford(nxt.cost)
 
-
-func _on_buy(line: String) -> void:
-	GameState.buy(line)
 
 
 func _label(text: String, size: int, color: Color) -> Label:

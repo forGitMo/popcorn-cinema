@@ -1,6 +1,6 @@
 extends Node
 ## Entwickler-Werkzeug: startet das Spiel, wartet kurz und speichert ein Bildschirmfoto.
-##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [shop]
+##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [shop] [guests=3]
 
 func _ready() -> void:
 	var args := {}
@@ -18,6 +18,12 @@ func _ready() -> void:
 	GameState.upgrades_changed.emit()
 	player.carried = 3
 	player._update_carry_visual()
+	# Platzhalter-Mitspieler (nur Optik, offline nicht steuerbar).
+	for i in int(args.get("guests", "0")):
+		main.spawn_player(100 + i, ["Lea", "Tom", "Mia", "Ben", "Ida"][i % 5])
+		var guest: Player = main.players_root.get_node(str(100 + i))
+		guest.position = Vector3(-1.5 + i * 1.6, 0.1, 2.8 - i * 0.5)
+		guest.rotation.y = PI + 0.4 * (i - 1)
 	if args.has("shop"):
 		main._open_shop()
 	player.global_position = Vector3(-2.5, 0.1, 6.5)

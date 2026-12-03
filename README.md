@@ -25,6 +25,12 @@
 2. Im Projektmanager „Importieren“ wählen und die `project.godot` in diesem Ordner öffnen.
 3. Mit F5 starten.
 
+## Koop
+
+Bis zu 6 Spieler. Im Menü „Koop hosten“ wählen; die anderen tragen die IP des Hosts ein
+und klicken „Beitreten“ (UDP-Port 24680). Geld und Upgrades teilt sich das Team.
+Details zur Technik und zum späteren Steam-Anschluss: [docs/multiplayer.md](docs/multiplayer.md).
+
 ## Steuerung
 
 | Taste | Aktion |
@@ -35,7 +41,7 @@
 | Linksklick halten | Popcorn in der Nähe aufsammeln (Hand fasst 5) |
 | Rechtsklick (halten) | Popcorn dorthin werfen, wo das Fadenkreuz hinzeigt |
 | E | am Mülleimer alles ausleeren, an der Popcorn-Theke den Shop öffnen |
-| Esc | Maus freigeben (Klick fängt sie wieder) |
+| Esc | Maus freigeben (Klick fängt sie wieder), oben rechts erscheint „Zurück zum Menü“ |
 
 Jedes Popcorn im Mülleimer bringt 1 $. Treffer per Wurf zählen genauso.
 
@@ -69,6 +75,6 @@ tests/     automatische Tests und Screenshot-Werkzeug
 
 ## Status
 
-Spielbarer Prototyp: ein Kinosaal, Popcorn aufsammeln, werfen, Geld verdienen, Upgrades im Shop kaufen.
+Spielbarer Prototyp: ein Kinosaal, Popcorn aufsammeln, werfen, Geld verdienen, Upgrades im Shop kaufen, Koop für bis zu 6 Spieler.
 
 ![Prototyp](docs/img/prototyp.png)
