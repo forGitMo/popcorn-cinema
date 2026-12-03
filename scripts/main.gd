@@ -13,10 +13,12 @@ var hall: Hall
 var player: Player
 var shop_ui: ShopUI
 var hud: Hud
+var pause_menu: PauseMenu
 var players_root: Node3D
 var _player_spawner: MultiplayerSpawner
 var _spawned_count := 0
 var _ending_shown := false
+var _finale_announced := false
 
 
 func _ready() -> void:
@@ -34,6 +36,7 @@ func _ready() -> void:
 	else:
 		GameState.reset()
 	_ending_shown = GameState.finale == GameState.Finale.DONE
+	_finale_announced = GameState.finale != GameState.Finale.NONE
 
 	_build_hall()
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
@@ -50,8 +53,11 @@ func _ready() -> void:
 	_player_spawner.spawn_function = _create_player
 
 	hud = Hud.new()
-	hud.leave_action = _back_to_menu
 	add_child(hud)
+	pause_menu = PauseMenu.new()
+	pause_menu.leave_action = _back_to_menu
+	add_child(pause_menu)
+	pause_menu.closed.connect(func(): if player: player.input_enabled = true)
 	shop_ui = ShopUI.new()
 	add_child(shop_ui)
 	shop_ui.closed.connect(func(): if player: player.input_enabled = true)
@@ -93,6 +99,7 @@ func _build_hall() -> void:
 
 func _on_upgrades_changed() -> void:
 	if hall and GameState.levels.hall != hall.location_index:
+		Sfx.play("move")
 		_build_hall()
 		# Jeder bringt seine eigene Figur in den neuen Saal.
 		if player:
@@ -101,8 +108,12 @@ func _on_upgrades_changed() -> void:
 
 
 func _on_finale_changed() -> void:
+	if GameState.finale == GameState.Finale.RUNNING and not _finale_announced:
+		_finale_announced = true
+		Sfx.play("fanfare")
 	if GameState.finale == GameState.Finale.DONE and not _ending_shown:
 		_ending_shown = true
+		Sfx.play("fanfare")
 		var ending := EndingScreen.new()
 		ending.menu_action = _back_to_menu
 		add_child(ending)
@@ -132,6 +143,12 @@ func _bind_local_player(p: Player) -> void:
 	player = p
 	hud.bind_player(p)
 	p.shop_requested.connect(_open_shop)
+	p.pause_requested.connect(_open_pause)
+
+
+func _open_pause() -> void:
+	player.input_enabled = false
+	pause_menu.open_menu()
 
 
 func _open_shop() -> void:

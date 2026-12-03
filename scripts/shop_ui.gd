@@ -58,7 +58,7 @@ func _ready() -> void:
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(240, 64)
 		button.add_theme_font_size_override("font_size", 26)
-		button.pressed.connect(GameState.request_buy.bind(line))
+		button.pressed.connect(_on_buy.bind(line))
 		row.add_child(button)
 		vbox.add_child(row)
 		_rows[line] = {"head": head, "desc": desc, "button": button}
@@ -88,6 +88,15 @@ func _ready() -> void:
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.upgrades_changed.connect(_refresh)
 	GameState.finale_changed.connect(_refresh)
+
+
+func _on_buy(line: String) -> void:
+	var nxt := GameState.next_upgrade(line)
+	if nxt.is_empty() or not GameState.can_afford(nxt.cost):
+		Sfx.play("deny")
+		return
+	Sfx.play("buy")
+	GameState.request_buy(line)
 
 
 func _on_money_changed(_amount: int) -> void:

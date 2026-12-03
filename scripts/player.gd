@@ -13,6 +13,7 @@ signal carried_changed(count: int, capacity: int)
 ## Text für den Hinweis unten in der Mitte ("" = nichts in der Nähe).
 signal interact_hint_changed(text: String)
 signal shop_requested
+signal pause_requested
 
 const WALK_SPEED := 5.5
 const ACCELERATION := 40.0
@@ -277,10 +278,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled or not is_local():
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
-		_camera_pivot.rotation.x = clampf(_camera_pivot.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -1.2, 0.5)
+		var sens := MOUSE_SENSITIVITY * Settings.mouse_sensitivity
+		rotate_y(-event.relative.x * sens)
+		_camera_pivot.rotation.x = clampf(_camera_pivot.rotation.x - event.relative.y * sens, -1.2, 0.5)
 	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		pause_requested.emit()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
@@ -329,6 +331,7 @@ func try_grab() -> bool:
 		return false
 	_grab_cooldown = grab_interval
 	_server_grab.rpc_id(1, best.name)
+	Sfx.play("pop")
 	return true
 
 
@@ -353,6 +356,7 @@ func throw_one() -> bool:
 	_throw_cooldown = THROW_INTERVAL
 	var start := _hand.global_position + Vector3.UP * 0.2
 	_server_throw.rpc_id(1, start, _aim_direction(start) * THROW_SPEED + Vector3.UP * 1.5)
+	Sfx.play("throw")
 	return true
 
 

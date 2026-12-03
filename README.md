@@ -41,7 +41,7 @@ Details zur Technik und zum späteren Steam-Anschluss: [docs/multiplayer.md](doc
 | Linksklick halten | Popcorn in der Nähe aufsammeln (Hand fasst 5) |
 | Rechtsklick (halten) | Popcorn dorthin werfen, wo das Fadenkreuz hinzeigt |
 | E | am Mülleimer alles ausleeren, an der Popcorn-Theke den Shop öffnen |
-| Esc | Maus freigeben (Klick fängt sie wieder), oben rechts erscheint „Zurück zum Menü“ |
+| Esc | Pausenmenü: Einstellungen (Maus, Lautstärke, Vollbild) und zurück ins Menü |
 
 Jedes Popcorn im Mülleimer bringt 1 $. Treffer per Wurf zählen genauso.
 
@@ -55,6 +55,11 @@ gespeichert. Alles im Detail: [docs/progression.md](docs/progression.md).
 
 ![IMAX-Saal](docs/img/imax.png)
 
+## Release
+
+Was für Steam noch fehlt und wer was erledigt: [docs/steam-release.md](docs/steam-release.md).
+Export-Vorlagen für Windows und Linux liegen in `export_presets.cfg`.
+
 ## Tests
 
 Automatische Tests laufen ohne Fenster:
@@ -62,6 +67,8 @@ Automatische Tests laufen ohne Fenster:
 ```
 GODOT=/pfad/zu/godot ./run_tests.sh
 ```
+
+Auf GitHub laufen die Tests automatisch bei jedem Push und Pull Request.
 
 ## Ordnerstruktur
 

@@ -81,6 +81,8 @@ func _pay(count: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _show_pay(amount: int) -> void:
 	_float_text("+%d $" % amount)
+	_burst()
+	Sfx.play("pay", global_position + Vector3.UP)
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector3(1.12, 0.9, 1.12), 0.06)
 	tween.tween_property(self, "scale", Vector3.ONE, 0.12)
@@ -100,3 +102,31 @@ func _float_text(text: String) -> void:
 	tween.tween_property(label, "position:y", label.position.y + 1.0, 0.8)
 	tween.tween_property(label, "modulate:a", 0.0, 0.8)
 	tween.chain().tween_callback(label.queue_free)
+
+
+## Kleiner Popcorn-Konfetti-Ausbruch über der Öffnung.
+func _burst() -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.emitting = false
+	p.amount = 12
+	p.lifetime = 0.6
+	p.explosiveness = 1.0
+	p.direction = Vector3.UP
+	p.spread = 40.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 3.5
+	p.gravity = Vector3(0, -9.8, 0)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.05
+	mesh.height = 0.1
+	mesh.radial_segments = 6
+	mesh.rings = 3
+	mesh.material = Toon.mat(Color(1.0, 0.85, 0.3), 0.5)
+	p.mesh = mesh
+	p.position.y = HEIGHT + 0.1
+	add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)

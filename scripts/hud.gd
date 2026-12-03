@@ -7,9 +7,6 @@ var _carry_label: Label
 var _context_label: Label
 var _location_label: Label
 var _finale_label: Label
-var _leave_button: Button
-## Wird von der Spielszene gesetzt: zurück ins Menü.
-var leave_action: Callable
 
 
 func _ready() -> void:
@@ -45,34 +42,18 @@ func _ready() -> void:
 	_context_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 	var help := _label(root, 20, Color(1, 1, 1, 0.8))
-	help.text = "WASD laufen · Maus umsehen · Leertaste springen · Linksklick halten: aufsammeln · Rechtsklick: werfen · E: Mülleimer / Shop · Esc: Maus freigeben"
+	help.text = "WASD laufen · Maus umsehen · Leertaste springen · Linksklick halten: aufsammeln · Rechtsklick: werfen · E: Mülleimer / Shop · Esc: Pause"
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	help.offset_top = -50
 	help.offset_bottom = -20
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
-	_leave_button = Button.new()
-	_leave_button.text = "Zurück zum Menü"
-	_leave_button.add_theme_font_size_override("font_size", 26)
-	_leave_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_leave_button.offset_left = -300
-	_leave_button.offset_top = 24
-	_leave_button.offset_right = -24
-	_leave_button.visible = false
-	_leave_button.pressed.connect(func(): if leave_action.is_valid(): leave_action.call())
-	root.add_child(_leave_button)
-
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.upgrades_changed.connect(_refresh_info)
 	GameState.finale_changed.connect(_refresh_info)
 	_on_money_changed(GameState.money)
 	_refresh_info()
-
-
-func _process(_delta: float) -> void:
-	# Nur sichtbar, wenn die Maus frei ist (nach Esc) und kein anderes Menü offen ist.
-	_leave_button.visible = Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and not get_tree().get_nodes_in_group("open_menu").size()
 
 
 func bind_player(player: Player) -> void:
