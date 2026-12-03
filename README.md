@@ -23,7 +23,29 @@
 
 1. Godot 4 installieren.
 2. Im Projektmanager „Importieren“ wählen und die `project.godot` in diesem Ordner öffnen.
-3. Mit F5 starten. Bisher gibt es nur eine leere 3D-Szene.
+3. Mit F5 starten.
+
+## Steuerung
+
+| Taste | Aktion |
+|---|---|
+| WASD | laufen |
+| Maus | umsehen |
+| Leertaste | springen |
+| Linksklick halten | Popcorn in der Nähe aufsammeln (Hand fasst 5) |
+| Rechtsklick | ein Popcorn dorthin werfen, wo das Fadenkreuz hinzeigt |
+| E | am Mülleimer die ganze Hand ausleeren |
+| Esc | Maus freigeben (Klick fängt sie wieder) |
+
+Jedes Popcorn im Mülleimer bringt 1 $. Treffer per Wurf zählen genauso.
+
+## Tests
+
+Automatische Tests laufen ohne Fenster:
+
+```
+GODOT=/pfad/zu/godot ./run_tests.sh
+```
 
 ## Ordnerstruktur
 
@@ -32,8 +54,11 @@ scenes/    Szenen (.tscn)
 scripts/   GDScript-Dateien
 assets/    Modelle, Texturen, Audio, UI
 docs/      Design-Notizen
+tests/     automatische Tests und Screenshot-Werkzeug
 ```
 
 ## Status
 
-Grundgerüst, noch kein Gameplay.
+Spielbarer Prototyp: ein Kinosaal, Popcorn aufsammeln, werfen, Geld verdienen.
+
+![Prototyp](docs/img/prototyp.png)
