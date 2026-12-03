@@ -1,0 +1,130 @@
+class_name Drone
+extends Node3D
+## Putz-Drohne: fliegt selbstständig zum nächsten Popcorn, sammelt bis zu 10 Stück
+## und bringt sie zum nächsten Mülleimer. Läuft nur auf dem Host; Clients sehen die
+## synchronisierte Position.
+
+const SPEED := 6.0
+const CAPACITY := 10
+const CRUISE_HEIGHT := 2.2
+const PICK_DISTANCE := 0.8
+
+var carried := 0
+var _target: Popcorn = null
+var _visual: Node3D
+var _rotors: Array[Node3D] = []
+var _time := randf() * TAU
+
+
+func _init() -> void:
+	var config := SceneReplicationConfig.new()
+	for prop in [NodePath(".:position"), NodePath(".:carried")]:
+		config.add_property(prop)
+		config.property_set_spawn(prop, true)
+		config.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	var sync := MultiplayerSynchronizer.new()
+	sync.name = "Sync"
+	sync.replication_config = config
+	add_child(sync)
+
+
+func _ready() -> void:
+	add_to_group("drone")
+	_visual = Node3D.new()
+	add_child(_visual)
+	var body := Toon.sphere(_visual, 0.3, Color(0.85, 0.88, 0.95))
+	body.scale = Vector3(1.0, 0.55, 1.0)
+	Toon.sphere(_visual, 0.1, Color(0.2, 0.8, 1.0), Vector3(0, 0, -0.27))
+	for x in [-1, 1]:
+		for z in [-1, 1]:
+			var arm := Toon.box(_visual, Vector3(0.05, 0.05, 0.5), Color(0.3, 0.3, 0.35), Vector3(x * 0.25, 0.05, z * 0.25))
+			arm.rotation.y = PI / 4.0 * x * z
+			var rotor := Node3D.new()
+			rotor.position = Vector3(x * 0.42, 0.12, z * 0.42)
+			_visual.add_child(rotor)
+			Toon.box(rotor, Vector3(0.4, 0.02, 0.06), Color(0.15, 0.15, 0.15))
+			_rotors.append(rotor)
+	var label := Label3D.new()
+	label.text = "Drohne"
+	label.font_size = 32
+	label.outline_size = 8
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position.y = 0.5
+	add_child(label)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_visual.position.y = sin(_time * 3.0) * 0.06
+	for r in _rotors:
+		r.rotate_y(delta * 30.0)
+
+
+func _physics_process(delta: float) -> void:
+	if not multiplayer.is_server():
+		return
+	if carried >= CAPACITY:
+		_deliver(delta)
+		return
+	if _target == null or not is_instance_valid(_target) or _target.collected:
+		_target = _find_popcorn()
+	if _target == null:
+		if carried > 0:
+			_deliver(delta)
+		return
+	var goal := _target.global_position + Vector3.UP * 0.6
+	_fly_to(goal, delta)
+	if global_position.distance_to(goal) < PICK_DISTANCE:
+		_target.collect(self)
+		_target = null
+		carried += 1
+
+
+func _deliver(delta: float) -> void:
+	var trash := _nearest_trash()
+	if trash == null:
+		return
+	var goal := trash.global_position + Vector3.UP * 1.8
+	_fly_to(goal, delta)
+	if global_position.distance_to(goal) < PICK_DISTANCE:
+		trash.deposit(carried)
+		carried = 0
+
+
+func _fly_to(goal: Vector3, delta: float) -> void:
+	var flat := Vector3(goal.x - global_position.x, 0, goal.z - global_position.z)
+	# Auf Reiseflughöhe fliegen, erst über dem Ziel absinken.
+	var height := goal.y if flat.length() < 1.5 else maxf(goal.y, CRUISE_HEIGHT)
+	var target := Vector3(goal.x, height, goal.z)
+	global_position = global_position.move_toward(target, SPEED * delta)
+	if flat.length() > 0.1:
+		rotation.y = lerp_angle(rotation.y, atan2(-flat.x, -flat.z), delta * 8.0)
+
+
+## Nächstes Popcorn, das noch keine andere Drohne anfliegt.
+func _find_popcorn() -> Popcorn:
+	var taken := {}
+	for d in get_tree().get_nodes_in_group("drone"):
+		if d != self and d._target:
+			taken[d._target] = true
+	var best: Popcorn = null
+	var best_dist := INF
+	for p in get_tree().get_nodes_in_group("popcorn"):
+		if p.collected or taken.has(p):
+			continue
+		var dist := global_position.distance_squared_to(p.global_position)
+		if dist < best_dist:
+			best_dist = dist
+			best = p
+	return best
+
+
+func _nearest_trash() -> TrashCan:
+	var best: TrashCan = null
+	var best_dist := INF
+	for t in get_tree().get_nodes_in_group("trash_can"):
+		var dist := global_position.distance_squared_to(t.global_position)
+		if dist < best_dist:
+			best_dist = dist
+			best = t
+	return best

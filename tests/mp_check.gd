@@ -39,6 +39,9 @@ func _host() -> void:
 	await _until(func(): return GameState.levels.container == 1 and GameState.money >= 1, 20.0)
 	_check(GameState.levels.container == 1, "Kauf des Gasts kam beim Host an")
 	_check(GameState.money >= 1, "Popcorn des Gasts brachte Geld")
+	GameState.add_money(Locations.HALLS[1].cost)
+	await _until(func(): return main.hall.location_index == 1, 10.0)
+	_check(main.hall.location_index == 1, "Umzug des Gasts: Host baut Saal 2")
 	# Warten, bis der Gast fertig ist und geht.
 	await _until(func(): return main.players_root.get_child_count() == 1, 15.0)
 	_check(main.players_root.get_child_count() == 1, "Figur des Gasts verschwindet nach dem Verlassen")
@@ -76,7 +79,15 @@ func _client() -> void:
 	await _seconds(0.4)
 	_check(player.dump_into_trash(), "Ausleeren angefragt")
 	await _until(func(): return GameState.money > money_after_buy, 5.0)
-	_check(GameState.money == money_after_buy + 1 and player.carried == 0, "Geld fürs Ausleeren beim Gast angekommen")
+	_check(GameState.total_popcorn == 1 and player.carried == 0, "Ausgeleertes Popcorn beim Gast verbucht")
+
+	await _until(func(): return GameState.money >= Locations.HALLS[1].cost, 10.0)
+	GameState.request_buy("hall")
+	await _until(func(): return main.hall.location_index == 1, 10.0)
+	_check(main.hall.location_index == 1, "Gast ist mit umgezogen")
+	await _until(func(): return main.hall.popcorn_count() > 10, 10.0)
+	_check(main.hall.popcorn_count() > 10, "Popcorn im neuen Saal kommt beim Gast an")
+	_check(player.global_position.distance_to(main.hall.player_spawn_point()) < 4.0, "Gast steht im neuen Saal")
 	await _seconds(0.3)
 	_finish()
 

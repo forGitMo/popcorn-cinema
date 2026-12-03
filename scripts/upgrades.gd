@@ -10,6 +10,10 @@ const TOOLS := [
 		"desc": "Fegt Popcorn aus größerem Umkreis zusammen."},
 	{"name": "Staubsauger", "cost": 250, "radius": 3.6, "interval": 0.025,
 		"desc": "Saugt alles im weiten Umkreis blitzschnell ein."},
+	{"name": "Industriesauger", "cost": 3000, "radius": 5.0, "interval": 0.015,
+		"desc": "Profi-Gerät mit riesiger Reichweite."},
+	{"name": "Riesensauger", "cost": 40000, "radius": 8.0, "interval": 0.008,
+		"desc": "Saugt halbe Sitzreihen auf einmal leer."},
 ]
 
 ## Behälter: wie viel Popcorn man auf einmal tragen kann.
@@ -20,6 +24,20 @@ const CONTAINERS := [
 		"desc": "Trägt 20 Popcorn."},
 	{"name": "Müllsack", "cost": 150, "capacity": 60,
 		"desc": "Trägt 60 Popcorn."},
+	{"name": "Schubkarre", "cost": 1500, "capacity": 200,
+		"desc": "Trägt 200 Popcorn."},
+	{"name": "Container-Rucksack", "cost": 20000, "capacity": 1000,
+		"desc": "Trägt 1000 Popcorn."},
+]
+
+## Drohnen: sammeln selbstständig Popcorn und bringen es zum Mülleimer.
+const DRONES := [
+	{"name": "Keine Drohnen", "cost": 0, "count": 0, "desc": ""},
+	{"name": "1 Drohne", "cost": 2000, "count": 1, "desc": "Sammelt von allein Popcorn ein."},
+	{"name": "2 Drohnen", "cost": 6000, "count": 2, "desc": "Noch eine fleißige Helferin."},
+	{"name": "3 Drohnen", "cost": 15000, "count": 3, "desc": "Ein kleiner Schwarm."},
+	{"name": "4 Drohnen", "cost": 40000, "count": 4, "desc": "Der Saal putzt sich fast selbst."},
+	{"name": "6 Drohnen", "cost": 100000, "count": 6, "desc": "Volle Drohnenflotte."},
 ]
 
 ## Zuschauer: mehr Publikum, mehr Popcorn auf dem Boden.
@@ -34,6 +52,7 @@ const AUDIENCE := [
 		"desc": "5 Popcorn pro Sekunde. Viel Spaß."},
 ]
 
-const LINES := {"tool": TOOLS, "container": CONTAINERS, "audience": AUDIENCE}
-const LINE_NAMES := {"tool": "Werkzeug", "container": "Behälter", "audience": "Zuschauer"}
-const LINE_ORDER := ["tool", "container", "audience"]
+## "hall" ist der Umzug in den nächsten Saal (siehe Locations).
+static var LINES := {"tool": TOOLS, "container": CONTAINERS, "audience": AUDIENCE, "drones": DRONES, "hall": Locations.shop_stages()}
+const LINE_NAMES := {"tool": "Werkzeug", "container": "Behälter", "audience": "Zuschauer", "drones": "Drohnen", "hall": "Umzug"}
+const LINE_ORDER := ["tool", "container", "audience", "drones", "hall"]

@@ -16,6 +16,7 @@ var hud: Hud
 var players_root: Node3D
 var _player_spawner: MultiplayerSpawner
 var _spawned_count := 0
+var _ending_shown := false
 
 
 func _ready() -> void:
@@ -24,11 +25,19 @@ func _ready() -> void:
 		_back_to_menu(error)
 		return
 	if multiplayer.is_server():
+		if Net.use_save and not Net.new_game:
+			GameState.load_game()
+		else:
+			GameState.reset()
+		GameState.saving_enabled = Net.use_save
+		GameState.save_game()
+	else:
 		GameState.reset()
+	_ending_shown = GameState.finale == GameState.Finale.DONE
 
-	hall = Hall.new()
-	hall.name = "Hall"
-	add_child(hall)
+	_build_hall()
+	GameState.upgrades_changed.connect(_on_upgrades_changed)
+	GameState.finale_changed.connect(_on_finale_changed)
 
 	players_root = Node3D.new()
 	players_root.name = "Players"
@@ -62,9 +71,41 @@ func _ready() -> void:
 func spawn_player(id: int, player_name: String) -> void:
 	if players_root.has_node(str(id)):
 		return
-	var offset := Vector3((_spawned_count % 3 - 1) * 1.5, 0, (_spawned_count / 3) * 1.5)
-	_player_spawner.spawn({"id": id, "name": player_name, "color": _spawned_count, "pos": hall.player_spawn_point() + offset})
+	_player_spawner.spawn({"id": id, "name": player_name, "color": _spawned_count, "pos": hall.player_spawn_point() + _spawn_offset(_spawned_count)})
 	_spawned_count += 1
+
+
+func _spawn_offset(i: int) -> Vector3:
+	return Vector3((i % 3 - 1) * 1.5, 0, (i / 3) * 1.5)
+
+
+## Saal (neu) bauen. Läuft auf allen Rechnern gleich, Popcorn und Drohnen schickt der Host.
+func _build_hall() -> void:
+	if hall:
+		remove_child(hall)
+		hall.queue_free()
+	hall = Hall.new()
+	hall.setup(GameState.levels.hall)
+	hall.name = "Hall"
+	add_child(hall)
+	move_child(hall, 0)
+
+
+func _on_upgrades_changed() -> void:
+	if hall and GameState.levels.hall != hall.location_index:
+		_build_hall()
+		# Jeder bringt seine eigene Figur in den neuen Saal.
+		if player:
+			player.global_position = hall.player_spawn_point() + _spawn_offset(player.color_index)
+			player.velocity = Vector3.ZERO
+
+
+func _on_finale_changed() -> void:
+	if GameState.finale == GameState.Finale.DONE and not _ending_shown:
+		_ending_shown = true
+		var ending := EndingScreen.new()
+		ending.menu_action = _back_to_menu
+		add_child(ending)
 
 
 func _create_player(data: Dictionary) -> Node:
@@ -99,6 +140,8 @@ func _open_shop() -> void:
 
 
 func _back_to_menu(reason: String = "") -> void:
+	GameState.save_game()
+	GameState.saving_enabled = false
 	Net.stop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var menu_message := reason

@@ -33,8 +33,11 @@ func _ready() -> void:
 	_name_edit.placeholder_text = "Spieler"
 	box.add_child(_name_edit)
 
-	box.add_child(_button("Allein spielen", _start.bind(Net.Mode.OFFLINE)))
+	var has_save := GameState.has_save()
+	box.add_child(_button("Allein spielen" + (" (Spielstand fortsetzen)" if has_save else ""), _start.bind(Net.Mode.OFFLINE)))
 	box.add_child(_button("Koop hosten (bis %d Spieler)" % Net.MAX_PLAYERS, _start.bind(Net.Mode.HOST)))
+	if has_save:
+		box.add_child(_button("Neues Spiel (Spielstand löschen)", _new_game))
 
 	box.add_child(_label("IP-Adresse des Hosts", 24, Color.WHITE, false))
 	_address_edit = _line_edit(Net.address)
@@ -49,7 +52,14 @@ func _ready() -> void:
 	box.add_child(_button("Beenden", get_tree().quit))
 
 
+func _new_game() -> void:
+	GameState.delete_save()
+	get_tree().reload_current_scene()
+
+
 func _start(mode: Net.Mode) -> void:
+	Net.use_save = mode != Net.Mode.CLIENT
+	Net.new_game = false
 	var player_name := _name_edit.text.strip_edges()
 	Net.player_name = player_name if player_name != "" else "Spieler"
 	Net.configure(mode, _address_edit.text.strip_edges())
