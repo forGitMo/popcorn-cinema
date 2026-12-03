@@ -32,7 +32,7 @@ func _ready() -> void:
 	_context_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 	var help := _label(root, 20, Color(1, 1, 1, 0.8))
-	help.text = "WASD laufen · Maus umsehen · Leertaste springen · Linksklick halten: aufsammeln · Rechtsklick: werfen · E: am Mülleimer ausleeren · Esc: Maus freigeben"
+	help.text = "WASD laufen · Maus umsehen · Leertaste springen · Linksklick halten: aufsammeln · Rechtsklick: werfen · E: Mülleimer / Shop · Esc: Maus freigeben"
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	help.offset_top = -50
 	help.offset_bottom = -20
@@ -45,7 +45,7 @@ func _ready() -> void:
 
 func bind_player(player: Player) -> void:
 	player.carried_changed.connect(_on_carried_changed)
-	player.near_trash_changed.connect(_on_near_trash_changed)
+	player.interact_hint_changed.connect(_on_interact_hint_changed)
 	_on_carried_changed(player.carried, player.hand_capacity)
 
 
@@ -65,9 +65,9 @@ func _on_money_changed(amount: int) -> void:
 
 
 func _on_carried_changed(count: int, capacity: int) -> void:
-	_carry_label.text = "Hand: %d / %d Popcorn" % [count, capacity]
+	_carry_label.text = "%s: %d / %d Popcorn" % [GameState.current("container").name, count, capacity]
 	_carry_label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4) if count >= capacity else Color.WHITE)
 
 
-func _on_near_trash_changed(is_near: bool) -> void:
-	_context_label.text = "E: Hand in den Mülleimer leeren" if is_near else ""
+func _on_interact_hint_changed(text: String) -> void:
+	_context_label.text = text

@@ -5,12 +5,11 @@ extends StaticBody3D
 
 const HEIGHT := 1.0
 const RADIUS := 0.45
-## So nah muss ein Spieler sein, um auszuleeren.
-const DUMP_DISTANCE := 1.8
 
 
 func _ready() -> void:
 	add_to_group("trash_can")
+	add_to_group("interactable")
 	collision_layer = Layers.WORLD
 	collision_mask = 0
 
