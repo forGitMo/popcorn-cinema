@@ -7,8 +7,6 @@ signal closed
 var _rows := {}
 var _panel: PanelContainer
 var _money_label: Label
-var _finale_row: HBoxContainer
-var _finale_button: Button
 
 
 func _ready() -> void:
@@ -63,22 +61,6 @@ func _ready() -> void:
 		vbox.add_child(row)
 		_rows[line] = {"head": head, "desc": desc, "button": button}
 
-	# Finale, nur im letzten Saal sichtbar.
-	_finale_row = HBoxContainer.new()
-	_finale_row.add_theme_constant_override("separation", 24)
-	var finale_info := _label("Gala-Premiere: %d Popcorn regnen von der Decke. Räumt alles weg, um das Spiel zu gewinnen!" % Locations.FINALE_POPCORN, 24, Color(1.0, 0.85, 0.2))
-	finale_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	finale_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_finale_row.add_child(finale_info)
-	_finale_button = Button.new()
-	_finale_button.custom_minimum_size = Vector2(240, 64)
-	_finale_button.add_theme_font_size_override("font_size", 26)
-	_finale_button.pressed.connect(func():
-		GameState.request_finale()
-		close_shop())
-	_finale_row.add_child(_finale_button)
-	vbox.add_child(_finale_row)
-
 	var close := Button.new()
 	close.text = "Schließen (E)"
 	close.add_theme_font_size_override("font_size", 24)
@@ -87,7 +69,6 @@ func _ready() -> void:
 
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.upgrades_changed.connect(_refresh)
-	GameState.finale_changed.connect(_refresh)
 
 
 func _on_buy(line: String) -> void:
@@ -132,19 +113,15 @@ func _refresh() -> void:
 		var cur := GameState.current(line)
 		var nxt := GameState.next_upgrade(line)
 		row.head.text = "%s: %s" % [Upgrades.LINE_NAMES[line], cur.name]
-		if line == "hall":
-			row.head.text = "Saal: %s" % Locations.hall_title(GameState.levels.hall)
 		if nxt.is_empty():
-			row.desc.text = "Letzter Saal erreicht." if line == "hall" else "Alles gekauft."
+			row.desc.text = "Alles gekauft."
 			row.button.text = "Maximum"
 			row.button.disabled = true
 		else:
 			row.desc.text = "Nächstes: %s. %s" % [nxt.name, nxt.desc]
 			row.button.text = "%s (%d $)" % [nxt.name, nxt.cost]
 			row.button.disabled = not GameState.can_afford(nxt.cost)
-	_finale_row.visible = GameState.finale_available()
-	_finale_button.text = "Gala starten (%d $)" % Locations.FINALE_COST
-	_finale_button.disabled = not GameState.can_afford(Locations.FINALE_COST)
+
 
 
 

@@ -1,6 +1,6 @@
 class_name EndingScreen
 extends CanvasLayer
-## Abspann nach dem Finale: Statistik und die Wahl, weiterzuspielen oder aufzuhören.
+## Abspann, wenn der letzte Saal sauber ist: Statistik und die Wahl, weiterzuspielen oder aufzuhören.
 
 var menu_action: Callable
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	center.add_child(box)
 
 	box.add_child(_label("Geschafft!", 96, Color(1.0, 0.85, 0.2)))
-	box.add_child(_label("Die Gala-Premiere ist vorbei und der Riesensaal blitzt.\nAus der kleinen Putzkraft mit bloßen Händen ist das berühmteste\nPutzteam der Kinowelt geworden. Die Popcorn-Krise ist besiegt.", 30, Color.WHITE))
+	box.add_child(_label("Neun Säle in drei Kinos, alle blitzsauber – sogar der Riesensaal.\nAus der kleinen Putzkraft mit bloßen Händen ist das berühmteste\nPutzteam der Kinowelt geworden. Die Popcorn-Krise ist besiegt.", 30, Color.WHITE))
 	var minutes := int(GameState.play_time / 60.0)
 	box.add_child(_label("Popcorn weggeräumt: %d\nSpielzeit: %d h %02d min\nTeam: %s" % [
 		GameState.total_popcorn, minutes / 60, minutes % 60, ", ".join(Net.player_names.values()) if Net.player_names.size() > 0 else Net.player_name,

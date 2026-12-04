@@ -1,7 +1,7 @@
 extends Node
 ## Automatischer Rauchtest für den Core Loop (ohne Fenster):
 ##   godot --headless res://tests/test_core_loop.tscn
-## Prüft: Saal lädt, Popcorn liegt herum, Aufheben, Ausleeren am Mülleimer, Wurf in den Mülleimer.
+## Prüft: Start im Mitarbeiterraum, Charakter-Editor, Tür in den Saal, Popcorn liegt herum, Aufheben, Ausleeren am Mülleimer, Wurf in den Mülleimer.
 
 var _failures := 0
 
@@ -19,13 +19,49 @@ func _run() -> void:
 	get_tree().root.add_child(main)
 	await _frames(30)
 	var player: Player = main.player
-	var hall: Hall = main.hall
 
-	_check(get_tree().get_nodes_in_group("popcorn").size() >= hall.start_popcorn, "Start-Popcorn liegt im Saal")
+	# Spielstart im Mitarbeiterraum.
+	_check(main.location is StaffRoom and main.hall == null, "Spiel startet im Mitarbeiterraum")
+	var door: ShiftDoor = main.location.get_node("ShiftDoor")
+	var wardrobe: Wardrobe = main.location.get_node("Wardrobe")
+	_check(door != null and wardrobe != null and get_tree().get_nodes_in_group("shop").size() == 1, "Tür, Garderobe und Shop sind da")
+
+	# Charakter-Editor an der Garderobe.
+	var opened := [false]
+	player.wardrobe_requested.connect(func(): opened[0] = true)
+	player.global_position = wardrobe.global_position + wardrobe.global_basis.z * -1.5
+	await _physics_frames(3)
+	player.interact()
+	_check(opened[0], "E an der Garderobe öffnet den Charakter-Editor")
+	main._open_creator()
+	_check(main.creator.visible and not player.input_enabled, "Editor offen, Spieler pausiert")
+	var hat_before: int = player.appearance.hat
+	main.creator.cycle("hat", 1)
+	_check(player.appearance.hat == (hat_before + 1) % Appearance.OPTIONS.hat.size(), "Hut gewechselt")
+	var body_before: int = player.appearance.body
+	main.creator.cycle("body", -1)
+	_check(player.appearance.body == posmod(body_before - 1, Appearance.COLORS.size()), "Farbe rückwärts mit Umlauf")
+	main.creator.close_creator()
+	_check(not main.creator.visible and player.input_enabled, "Editor zu, Spieler läuft wieder")
+	_check(Settings.appearance == player.appearance, "Aussehen wird gemerkt")
+	_check(Appearance.sanitize({"hat": 99, "eyes": -3}).hat == Appearance.OPTIONS.hat.size() - 1, "Ungültiges Aussehen wird repariert")
+
+	# Durch die Tür in den Saal.
+	player.global_position = door.global_position + Vector3(0, 0.1, 1.5)
+	await _physics_frames(3)
+	player.interact()
+	await _frames(10)
+	var hall: Hall = main.hall
+	_check(hall != null and not GameState.in_staff_room, "Tür führt in den ersten Saal")
+	_check(player.global_position.distance_to(hall.player_spawn_point()) < 4.0, "Spieler steht im Saal")
+
+	_check(hall.popcorn_count() >= 150, "Saal ist voller Popcorn (%d)" % hall.popcorn_count())
+	var on_seats := get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y > 0.5).size()
+	_check(on_seats > 10, "Auch auf den Sitzen liegt Popcorn (%d)" % on_seats)
 	_check(get_tree().get_nodes_in_group("trash_can").size() == 2, "Zwei Mülleimer stehen im Saal")
 
 	# Aufheben: Spieler direkt neben ein Popcorn stellen.
-	var target: Popcorn = get_tree().get_nodes_in_group("popcorn")[0]
+	var target: Popcorn = get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y < 0.3)[0]
 	player.global_position = target.global_position + Vector3(0, 0, 0.6)
 	player.rotation = Vector3.ZERO
 	await _physics_frames(5)
@@ -43,8 +79,10 @@ func _run() -> void:
 	player.global_position = trash.global_position + Vector3(1.0, 0.1, 0)
 	await _physics_frames(3)
 	_check(player.dump_into_trash(), "Ausleeren am Mülleimer klappt")
+	_check(player.dumping and player.carried > 0, "Ausleeren dauert einen Moment")
+	await _until(func(): return player.carried == 0, 3.0)
 	_check(GameState.money == money_before + player.hand_capacity, "Geld für ausgeleertes Popcorn")
-	_check(player.carried == 0, "Hand ist danach leer")
+	_check(player.carried == 0 and not player.dumping, "Hand ist danach leer")
 
 	# Popcorn, das von oben in den Mülleimer fällt, zählt.
 	money_before = GameState.money
@@ -78,6 +116,13 @@ func _check(cond: bool, what: String) -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
+
+
+func _until(cond: Callable, timeout: float) -> void:
+	var waited := 0.0
+	while not cond.call() and waited < timeout:
+		await get_tree().create_timer(0.05).timeout
+		waited += 0.05
 
 
 func _physics_frames(n: int) -> void:

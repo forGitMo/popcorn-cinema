@@ -17,6 +17,8 @@ func _run() -> void:
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await _frames(10)
+	GameState.request_start_shift()
+	await _frames(5)
 	var player: Player = main.player
 	var hall: Hall = main.hall
 
@@ -33,16 +35,39 @@ func _run() -> void:
 	_check(player._pickup_shape.radius > 2.0, "Besen hat größere Reichweite")
 	_check(player.grab_interval < 0.1, "Besen sammelt schneller")
 
-	GameState.add_money(60)
-	_check(GameState.buy("audience"), "Voller Saal gekauft")
-	_check(is_equal_approx(hall.spawn_interval, 0.6), "Popcorn fällt schneller nach")
+	_check(not GameState.buy("hall"), "Säle kann man nicht kaufen")
+
+	# Schneller ausleeren.
+	var trash: TrashCan = get_tree().get_nodes_in_group("trash_can")[0]
+	player.global_position = trash.global_position + Vector3(1.0, 0.1, 0)
+	await _physics_frames(3)
+	player.carried = 20
+	var t0 := Time.get_ticks_msec()
+	player.dump_into_trash()
+	await _until(func(): return player.carried == 0, 5.0)
+	var slow_ms := Time.get_ticks_msec() - t0
+	_check(player.carried == 0 and slow_ms > 1500, "Ohne Upgrade dauert der Eimer (%d ms)" % slow_ms)
+	GameState.add_money(Upgrades.DUMPERS[1].cost)
+	_check(GameState.buy("dump"), "Schnellkipper gekauft")
+	_check(player.dump_rate > Upgrades.DUMPERS[0].rate, "Ausleeren ist schneller")
+	player.carried = 20
+	t0 = Time.get_ticks_msec()
+	player.dump_into_trash()
+	await _until(func(): return player.carried == 0, 5.0)
+	var fast_ms := Time.get_ticks_msec() - t0
+	_check(player.carried == 0 and fast_ms < slow_ms / 2, "Mit Upgrade viel schneller (%d ms)" % fast_ms)
+	GameState.money = 0
 
 	GameState.add_money(100000)
-	while GameState.buy("tool") or GameState.buy("container") or GameState.buy("audience"):
+	while GameState.buy("tool") or GameState.buy("container") or GameState.buy("dump") or GameState.buy("drones"):
 		pass
 	_check(GameState.next_upgrade("tool").is_empty(), "Werkzeug ausgereizt")
 	_check(not GameState.buy("tool"), "Über Maximum kann man nicht kaufen")
 	_check(player.hand_capacity == Upgrades.CONTAINERS[-1].capacity, "Größter Behälter gilt")
+	player.carried = 500
+	player.dump_into_trash()
+	await _physics_frames(2)
+	_check(player.carried == 0, "Sofort-Entleerer leert alles auf einmal")
 
 	# Shop an der Theke öffnen.
 	var opened := [false]
@@ -61,9 +86,7 @@ func _run() -> void:
 	player.carried = 0
 	player.global_position = Vector3(0, 0.1, 0)
 	for i in 10:
-		var p: Popcorn = load("res://scenes/popcorn.tscn").instantiate()
-		hall.add_child(p)
-		p.global_position = player.global_position + Vector3(randf_range(-1.5, 1.5), 0.2, -1.0 - randf())
+		hall.add_popcorn(player.global_position + Vector3(randf_range(-1.5, 1.5), 0.2, -1.0 - randf()))
 	await _physics_frames(20)
 	var grabbed := 0
 	for i in 40:
@@ -85,6 +108,13 @@ func _check(cond: bool, what: String) -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
+
+
+func _until(cond: Callable, timeout: float) -> void:
+	var waited := 0.0
+	while not cond.call() and waited < timeout:
+		await get_tree().create_timer(0.05).timeout
+		waited += 0.05
 
 
 func _physics_frames(n: int) -> void:
