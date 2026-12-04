@@ -74,8 +74,7 @@ func deposit(count: int) -> void:
 
 
 func _pay(count: int) -> void:
-	var amount := count * GameState.POPCORN_VALUE
-	GameState.add_money(amount)
+	var amount := GameState.popcorn_disposed(count)
 	_show_pay.rpc(amount)
 
 

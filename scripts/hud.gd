@@ -5,6 +5,8 @@ extends CanvasLayer
 var _money_label: Label
 var _carry_label: Label
 var _context_label: Label
+var _location_label: Label
+var _finale_label: Label
 var _leave_button: Button
 ## Wird von der Spielszene gesetzt: zurück ins Menü.
 var leave_action: Callable
@@ -20,6 +22,14 @@ func _ready() -> void:
 	_money_label.position = Vector2(32, 20)
 	_carry_label = _label(root, 32, Color.WHITE)
 	_carry_label.position = Vector2(36, 100)
+	_location_label = _label(root, 24, Color(0.85, 0.85, 1.0))
+	_location_label.position = Vector2(36, 146)
+
+	_finale_label = _label(root, 44, Color(1.0, 0.85, 0.2))
+	_finale_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_finale_label.offset_top = 24
+	_finale_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_finale_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 	var crosshair := _label(root, 32, Color.WHITE)
 	crosshair.text = "+"
@@ -54,7 +64,10 @@ func _ready() -> void:
 	root.add_child(_leave_button)
 
 	GameState.money_changed.connect(_on_money_changed)
+	GameState.upgrades_changed.connect(_refresh_info)
+	GameState.finale_changed.connect(_refresh_info)
 	_on_money_changed(GameState.money)
+	_refresh_info()
 
 
 func _process(_delta: float) -> void:
@@ -90,3 +103,12 @@ func _on_carried_changed(count: int, capacity: int) -> void:
 
 func _on_interact_hint_changed(text: String) -> void:
 	_context_label.text = text
+
+
+func _refresh_info() -> void:
+	_location_label.text = "%s  ·  %d $ pro Popcorn" % [Locations.hall_title(GameState.levels.hall), GameState.popcorn_value()]
+	match GameState.finale:
+		GameState.Finale.RUNNING:
+			_finale_label.text = "Gala-Premiere! Noch %d Popcorn" % GameState.finale_remaining
+		_:
+			_finale_label.text = ""

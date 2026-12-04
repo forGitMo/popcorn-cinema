@@ -42,7 +42,7 @@ func _run() -> void:
 		pass
 	_check(GameState.next_upgrade("tool").is_empty(), "Werkzeug ausgereizt")
 	_check(not GameState.buy("tool"), "Über Maximum kann man nicht kaufen")
-	_check(player.hand_capacity == 60, "Müllsack fasst 60")
+	_check(player.hand_capacity == Upgrades.CONTAINERS[-1].capacity, "Größter Behälter gilt")
 
 	# Shop an der Theke öffnen.
 	var opened := [false]

@@ -207,20 +207,41 @@ func _build_container_visual(level: int) -> void:
 		return
 	_container_visual = Node3D.new()
 	_body.add_child(_container_visual)
-	if level == 1: # Eimer in der linken Hand.
-		_container_visual.position = Vector3(-0.55, 0.55, -0.1)
-		var bucket := CylinderMesh.new()
-		bucket.top_radius = 0.22
-		bucket.bottom_radius = 0.17
-		bucket.height = 0.35
-		Toon.mesh(_container_visual, bucket, Color(0.3, 0.5, 0.9))
-	else: # Müllsack auf dem Rücken.
-		_container_visual.position = Vector3(0, 0.9, 0.5)
-		Toon.sphere(_container_visual, 0.38, Color(0.15, 0.15, 0.18))
+	var fill_radius := 0.3
+	var fill_y := 0.3
+	match level:
+		1: # Eimer in der linken Hand.
+			_container_visual.position = Vector3(-0.55, 0.55, -0.1)
+			var bucket := CylinderMesh.new()
+			bucket.top_radius = 0.22
+			bucket.bottom_radius = 0.17
+			bucket.height = 0.35
+			Toon.mesh(_container_visual, bucket, Color(0.3, 0.5, 0.9))
+			fill_radius = 0.2
+			fill_y = 0.12
+		2: # Müllsack auf dem Rücken.
+			_container_visual.position = Vector3(0, 0.9, 0.5)
+			Toon.sphere(_container_visual, 0.38, Color(0.15, 0.15, 0.18))
+		3: # Schubkarre vor dem Bauch.
+			_container_visual.position = Vector3(0, 0.45, -0.9)
+			Toon.box(_container_visual, Vector3(0.7, 0.3, 0.8), Color(0.2, 0.55, 0.3))
+			var wheel := CylinderMesh.new()
+			wheel.top_radius = 0.15
+			wheel.bottom_radius = 0.15
+			wheel.height = 0.08
+			var w := Toon.mesh(_container_visual, wheel, Color(0.1, 0.1, 0.1), Vector3(0, -0.3, -0.35))
+			w.rotation.z = PI / 2.0
+			fill_radius = 0.32
+			fill_y = 0.15
+		_: # Container-Rucksack: riesige gelbe Kiste auf dem Rücken.
+			_container_visual.position = Vector3(0, 1.1, 0.75)
+			Toon.box(_container_visual, Vector3(1.0, 1.3, 0.7), Color(1.0, 0.75, 0.1))
+			fill_radius = 0.45
+			fill_y = 0.7
 	# Popcorn-Füllung, wird mit der Menge größer.
 	_container_fill = Node3D.new()
 	_container_visual.add_child(_container_fill)
-	Toon.sphere(_container_fill, 0.2 if level == 1 else 0.3, Color(1.0, 0.92, 0.65), Vector3(0, 0.12 if level == 1 else 0.3, 0))
+	Toon.sphere(_container_fill, fill_radius, Color(1.0, 0.92, 0.65), Vector3(0, fill_y, 0))
 
 
 func _build_camera() -> void:

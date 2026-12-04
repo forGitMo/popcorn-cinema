@@ -27,6 +27,11 @@ var transport := Transport.ENET
 var address := "127.0.0.1"
 var port := DEFAULT_PORT
 var player_name := "Spieler"
+## Spielstand laden/speichern (nur Host bzw. offline). Das Menü schaltet es ein;
+## Tests lassen es aus, damit sie keinen echten Spielstand überschreiben.
+var use_save := false
+## Beim nächsten Start einen vorhandenen Spielstand verwerfen.
+var new_game := false
 ## Namen aller Spieler, vom Host verteilt: peer_id -> Name.
 var player_names := {}
 

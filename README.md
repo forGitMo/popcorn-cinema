@@ -45,15 +45,15 @@ Details zur Technik und zum späteren Steam-Anschluss: [docs/multiplayer.md](doc
 
 Jedes Popcorn im Mülleimer bringt 1 $. Treffer per Wurf zählen genauso.
 
-## Upgrades (Shop an der Popcorn-Theke)
+## Fortschritt
 
-| Linie | Stufen |
-|---|---|
-| Werkzeug | Bloße Hand → Besen (40 $) → Staubsauger (250 $) |
-| Behälter | Hände (5) → Eimer (20, 30 $) → Müllsack (60, 150 $) |
-| Zuschauer | Halb voll → Voller Saal (60 $) → Ausverkauft (200 $) → Premiere (500 $) |
+Im Shop an der Popcorn-Theke gibt es Werkzeuge (bis zum Riesensauger), Behälter (bis zum
+Container-Rucksack), mehr Zuschauer, Putz-Drohnen und den Umzug in den nächsten Saal.
+Drei Kinos mit je drei Sälen, jeder größer und lukrativer. Im letzten Saal wartet die
+Gala-Premiere als Finale, danach ist das Spiel geschafft. Der Spielstand wird automatisch
+gespeichert. Alles im Detail: [docs/progression.md](docs/progression.md).
 
-Werte stehen zentral in `scripts/upgrades.gd`.
+![IMAX-Saal](docs/img/imax.png)
 
 ## Tests
 
