@@ -1,6 +1,6 @@
 extends Node
 ## Entwickler-Werkzeug: startet das Spiel, wartet kurz und speichert ein Bildschirmfoto.
-##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [hall=0] [shop] [guests=3] [staff] [lobby] [creator] [stripes] [sweep]
+##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [hall=0] [shop] [guests=3] [staff] [lobby] [cellar] [factory=3] [stock=80] [creator] [stripes] [sweep]
 ## Ohne `staff` oder `lobby` geht es gleich in Saal `hall`.
 
 func _ready() -> void:
@@ -17,9 +17,15 @@ func _ready() -> void:
 	GameState.levels.tool = int(args.get("tool", "0"))
 	GameState.levels.container = int(args.get("container", "0"))
 	GameState.levels.drones = int(args.get("drones", "0"))
+	GameState.levels.factory = int(args.get("factory", "0"))
+	GameState.levels.belt = int(args.get("belt", "0"))
+	GameState.factory_stock = int(args.get("stock", "0"))
+	GameState.factory_stock_value = GameState.factory_stock
 	GameState.add_money(int(args.get("money", "0")))
 	GameState.upgrades_changed.emit()
-	if args.has("lobby"):
+	if args.has("cellar"):
+		main.travel(player, Locations.CELLAR)
+	elif args.has("lobby"):
 		main.travel(player, Locations.LOBBY)
 	elif not args.has("staff"):
 		main.travel(player, int(args.get("hall", "0")))

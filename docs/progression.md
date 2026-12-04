@@ -43,7 +43,7 @@ Popcorn = so viel steckt im Teppich; dazu kommt die Hälfte davon als einzelne S
 
 Säle kann man nicht kaufen, man muss sie freiputzen. Upgrades bleiben erhalten.
 
-## Upgrades (Shop an der Popcorn-Theke, im Mitarbeiterraum und in jedem Saal)
+## Upgrades (Shop an der Popcorn-Theke im Mitarbeiterraum, im Foyer und in jedem Saal)
 
 - **Werkzeug:** Hand → Besen (40) → Staubsauger (250) → Industriesauger (3.000) → Riesensauger (40.000)
 - **Behälter:** Hände 5 → Eimer 20 (30) → Müllsack 60 (150) → Schubkarre 200 (1.500) → Container-Rucksack 1000 (20.000)
@@ -51,6 +51,23 @@ Säle kann man nicht kaufen, man muss sie freiputzen. Upgrades bleiben erhalten.
   Schnellkipper 25/s (60) → Klappboden 80/s (400) → Turbo-Rutsche 250/s (2.500) →
   Sofort-Entleerer, alles auf einmal (15.000). Wer beim Ausleeren wegläuft, hört auf.
 - **Drohnen:** 1 / 2 / 3 / 4 / 6 Drohnen (500 bis 25.000). Sie sammeln selbstständig und fliegen zum nächsten Mülleimer.
+
+## Popcorn-Recycling-Fabrik (Keller)
+
+Die Treppe im Foyer führt in den Keller. Am Fabrik-Pult gibt es zwei Upgrade-Linien:
+
+- **Fabrik:** Stufe 1 „Rutschen + Sortierband“ (300 $) schließt alle Mülleimer an den
+  Keller an. Ab dann gibt es am Mülleimer kein Geld mehr sofort: Das Popcorn rutscht aufs
+  Förderband, läuft durch die gekauften Maschinen und wird am Kiosk im Foyer verkauft,
+  zum Saal-Preis mal Fabrik-Faktor. Jede Maschine erhöht den Faktor:
+  Sortierband ×1,3 → Waschanlage ×1,7 (1.200) → Neu-Popper ×2,4 (5.000) →
+  Karamell-Glasur ×3,3 (18.000) → Tüten-Abfüller ×4,5 (60.000).
+- **Förderband:** wie viel pro Sekunde verarbeitet wird. Handkurbel 5/s → Motor-Band
+  12/s (400) → Schnellband 30/s (2.500) → Doppelband 75/s (12.000) → Turbo-Band 200/s (40.000).
+  Was das Band nicht schafft, wartet im Lager und wird später verkauft (auch nach dem Laden).
+
+Die Fabrik läuft immer, egal wo man gerade ist. Die Tafel im Keller und der Kiosk im
+Foyer zeigen Lager, Faktor und Verkäufe.
 
 Alle Werte: `scripts/upgrades.gd` und `scripts/locations.gd`.
 

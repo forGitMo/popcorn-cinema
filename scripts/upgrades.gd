@@ -57,8 +57,45 @@ const DRONES := [
 	{"name": "6 Drohnen", "cost": 25000, "count": 6, "desc": "Volle Drohnenflotte."},
 ]
 
+## Popcorn-Recycling-Fabrik im Keller. Ab Stufe 1 rutscht alles, was in die Mülleimer
+## fällt, in den Keller, läuft dort übers Förderband durch die Maschinen und wird am
+## Kiosk im Foyer verkauft. value = Faktor auf den Saal-Preis; jede Maschine mehr
+## bringt mehr Geld pro Popcorn.
+const FACTORY := [
+	{"name": "Keine Fabrik", "cost": 0, "value": 1.0,
+		"desc": "Popcorn landet einfach im Müll."},
+	{"name": "Rutschen + Sortierband", "cost": 300, "value": 1.3,
+		"desc": "Die Mülleimer rutschen in den Keller. Sortiert bringt Popcorn 30 % mehr."},
+	{"name": "Waschanlage", "cost": 1200, "value": 1.7,
+		"desc": "Popcorn wird gereinigt: 70 % mehr pro Stück."},
+	{"name": "Neu-Popper", "cost": 5000, "value": 2.4,
+		"desc": "Frisch aufgepoppt, fast wie neu: 2,4-facher Preis."},
+	{"name": "Karamell-Glasur", "cost": 18000, "value": 3.3,
+		"desc": "Süßes Popcorn verkauft sich teurer: 3,3-facher Preis."},
+	{"name": "Tüten-Abfüller", "cost": 60000, "value": 4.5,
+		"desc": "Hübsch verpackt in Tüten: 4,5-facher Preis."},
+]
 
-const LINES := {"tool": TOOLS, "container": CONTAINERS, "dump": DUMPERS, "drones": DRONES}
-const LINE_NAMES := {"tool": "Werkzeug", "container": "Behälter", "dump": "Ausleeren", "drones": "Drohnen"}
-## Diese Linien zeigt der Shop.
+## Förderband der Fabrik: wie viel Popcorn pro Sekunde verarbeitet und verkauft wird.
+const BELTS := [
+	{"name": "Handkurbel-Band", "cost": 0, "rate": 5.0,
+		"desc": "Verarbeitet 5 Popcorn pro Sekunde."},
+	{"name": "Motor-Band", "cost": 400, "rate": 12.0,
+		"desc": "Verarbeitet 12 Popcorn pro Sekunde."},
+	{"name": "Schnellband", "cost": 2500, "rate": 30.0,
+		"desc": "Verarbeitet 30 Popcorn pro Sekunde."},
+	{"name": "Doppelband", "cost": 12000, "rate": 75.0,
+		"desc": "Verarbeitet 75 Popcorn pro Sekunde."},
+	{"name": "Turbo-Band", "cost": 40000, "rate": 200.0,
+		"desc": "Verarbeitet 200 Popcorn pro Sekunde."},
+]
+
+
+const LINES := {"tool": TOOLS, "container": CONTAINERS, "dump": DUMPERS, "drones": DRONES,
+	"factory": FACTORY, "belt": BELTS}
+const LINE_NAMES := {"tool": "Werkzeug", "container": "Behälter", "dump": "Ausleeren", "drones": "Drohnen",
+	"factory": "Fabrik", "belt": "Förderband"}
+## Diese Linien zeigt der Shop an der Popcorn-Theke.
 const LINE_ORDER := ["tool", "container", "dump", "drones"]
+## Diese Linien zeigt das Fabrik-Pult im Keller.
+const FACTORY_ORDER := ["factory", "belt"]

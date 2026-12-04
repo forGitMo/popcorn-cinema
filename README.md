@@ -14,6 +14,8 @@
 - **Perspektive:** Ich-Perspektive (First Person)
 - **Open World:** Vom Foyer führen Türen in alle neun Säle der drei Kinos. Man sucht
   sich selbst aus, wo man putzt; jeder Saal merkt sich, wie weit er schon sauber ist.
+- **Popcorn-Fabrik im Keller:** Mülleimer rutschen in den Keller, Popcorn wird gereinigt,
+  neu gepoppt, glasiert und verpackt und am Kiosk teurer verkauft.
 - **Charakter:** eigener Look (Farbe, Hut, Augen, Extra) im Mitarbeiterraum
 - **Ende:** Das Spiel hat ein echtes Ende, es ist kein endloses Idle-Game.
 
@@ -59,6 +61,7 @@ zum Container-Rucksack), schnelleres Ausleeren und Putz-Drohnen. Der Spielstand 
 automatisch gespeichert. Alles im Detail: [docs/progression.md](docs/progression.md).
 
 ![Foyer mit Türen zu den Sälen](docs/img/foyer.png)
+![Popcorn-Fabrik im Keller](docs/img/fabrik.png)
 ![Popcorn-Teppich](docs/img/popcorn-teppich.png)
 ![Fegen zieht Bahnen](docs/img/fegen.png)
 ![Ich-Perspektive im vollen Saal](docs/img/ich-perspektive.png)

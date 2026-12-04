@@ -15,9 +15,10 @@ const UNLOAD_AFTER := 3.0
 
 var staff_room: StaffRoom
 var lobby: Lobby
+var cellar: Cellar
 ## Geladene Säle: Index → Hall.
 var halls := {}
-## Ort der eigenen Figur: StaffRoom, Lobby oder Hall.
+## Ort der eigenen Figur: StaffRoom, Lobby, Cellar oder Hall.
 var location: Node3D:
 	get:
 		return zone_node(player.zone) if player else staff_room
@@ -129,6 +130,10 @@ func _build_world() -> void:
 	lobby.name = "Lobby"
 	lobby.position = Locations.zone_origin(Locations.LOBBY)
 	add_child(lobby)
+	cellar = Cellar.new()
+	cellar.name = "Cellar"
+	cellar.position = Locations.zone_origin(Locations.CELLAR)
+	add_child(cellar)
 	_sync_halls()
 
 
@@ -138,6 +143,8 @@ func zone_node(zone: int) -> Node3D:
 			return staff_room
 		Locations.LOBBY:
 			return lobby
+		Locations.CELLAR:
+			return cellar
 	return halls.get(zone)
 
 
@@ -167,7 +174,7 @@ func _load_hall(i: int) -> Hall:
 
 ## Nur auf dem Host: Figur `p` will durch eine Tür nach `target`.
 func travel(p: Player, target: int) -> void:
-	if target != Locations.STAFF and target != Locations.LOBBY and (target < 0 or target >= Locations.HALLS.size()):
+	if target != Locations.STAFF and target != Locations.LOBBY and target != Locations.CELLAR and (target < 0 or target >= Locations.HALLS.size()):
 		return
 	var from := p.zone
 	if target >= 0:
@@ -272,9 +279,9 @@ func _open_creator() -> void:
 	creator.open_creator(player)
 
 
-func _open_shop() -> void:
+func _open_shop(lines: Array = Upgrades.LINE_ORDER, title := "Kino-Shop") -> void:
 	player.input_enabled = false
-	shop_ui.open_shop()
+	shop_ui.open_shop(lines, title)
 
 
 func _back_to_menu(reason: String = "") -> void:

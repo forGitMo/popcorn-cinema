@@ -1,6 +1,7 @@
 class_name TrashCan
 extends StaticBody3D
-## Mülleimer: Popcorn, das oben hineinfliegt, bringt Geld.
+## Mülleimer: Popcorn, das oben hineinfliegt, bringt Geld (mit Fabrik rutscht es
+## stattdessen in den Keller und bringt dort mehr).
 ## Spieler können außerdem ihre Hand direkt davor ausleeren (Taste E).
 
 const HEIGHT := 1.0
@@ -8,6 +9,9 @@ const HEIGHT := 1.0
 ## Aus welchem Saal das Popcorn kommt (bestimmt den Preis). Setzt der Saal.
 var hall_index := 0
 const RADIUS := 0.45
+
+var _label: Label3D
+var _chute: MeshInstance3D
 
 
 func _ready() -> void:
@@ -31,13 +35,20 @@ func _ready() -> void:
 	hole.height = 0.02
 	Toon.mesh(self, hole, Color(0.05, 0.05, 0.05), Vector3(0, HEIGHT - 0.005, 0))
 
-	var label := Label3D.new()
-	label.text = "MÜLL"
-	label.font_size = 48
-	label.outline_size = 12
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0, HEIGHT + 0.6, 0)
-	add_child(label)
+	_label = Label3D.new()
+	_label.font_size = 48
+	_label.outline_size = 12
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.position = Vector3(0, HEIGHT + 0.6, 0)
+	add_child(_label)
+	# Rutsche in den Keller (sichtbar, sobald die Fabrik gekauft ist).
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.16
+	tube.bottom_radius = 0.16
+	tube.height = 0.7
+	_chute = Toon.mesh(self, tube, Color(0.75, 0.75, 0.8), Vector3(RADIUS + 0.12, 0.35, 0))
+	GameState.upgrades_changed.connect(_refresh_label)
+	_refresh_label()
 
 	var shape := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
@@ -83,12 +94,17 @@ func _pay(count: int) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _show_pay(amount: int) -> void:
-	_float_text("+%d $" % amount)
+	_float_text("+%d $" % amount if amount > 0 else "↓ Keller")
 	_burst()
 	Sfx.play("pay", global_position + Vector3.UP)
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector3(1.12, 0.9, 1.12), 0.06)
 	tween.tween_property(self, "scale", Vector3.ONE, 0.12)
+
+
+func _refresh_label() -> void:
+	_label.text = "MÜLL ↓ FABRIK" if GameState.factory_active() else "MÜLL"
+	_chute.visible = GameState.factory_active()
 
 
 func _float_text(text: String) -> void:

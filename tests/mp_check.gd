@@ -35,8 +35,8 @@ func _host() -> void:
 	_check(Net.player_names.values().has("Gast"), "Name des Gasts ist angekommen")
 	_check(main.location is StaffRoom, "Host startet im Mitarbeiterraum")
 	var guest: Player = main.players_root.get_children().filter(func(p): return not p.is_local())[0]
-	await _until(func(): return guest.appearance.hat == 3, 10.0)
-	_check(guest.appearance.hat == 3 and guest.appearance.body == 4, "Aussehen des Gasts kommt beim Host an")
+	await _until(func(): return guest.appearance.hat == 3 and guest.appearance.body == 4 and guest.appearance.eyes == 3, 10.0)
+	_check(guest.appearance.hat == 3 and guest.appearance.body == 4, "Aussehen des Gasts kommt beim Host an (%s)" % [guest.appearance])
 	# Open World: der Gast geht allein in Saal 1, der Host bleibt, wo er ist.
 	await _until(func(): return main.halls.has(0), 10.0)
 	_check(main.halls.has(0) and GameState.active_halls == [0], "Saal des Gasts ist beim Host geladen")

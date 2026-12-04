@@ -130,6 +130,8 @@ func _process(_delta: float) -> void:
 func _refresh_info() -> void:
 	if _zone >= 0:
 		_location_label.text = "%s  ·  %d $ pro Popcorn" % [Locations.hall_title(_zone), GameState.popcorn_value(_zone)]
+		if GameState.factory_active():
+			_location_label.text += "  ·  Fabrik ×%s" % Cellar._fmt_mult(GameState.factory_multiplier())
 	else:
 		_location_label.text = "%s  ·  Säle sauber: %d / %d" % [Locations.zone_name(_zone), GameState.halls_clean.size(), Locations.HALLS.size()]
 

@@ -14,7 +14,7 @@ extends CharacterBody3D
 signal carried_changed(count: int, capacity: int)
 ## Text für den Hinweis unten in der Mitte ("" = nichts in der Nähe).
 signal interact_hint_changed(text: String)
-signal shop_requested
+signal shop_requested(lines: Array, title: String)
 signal wardrobe_requested
 signal pause_requested
 
@@ -543,7 +543,7 @@ func interact() -> void:
 	if _near is TrashCan:
 		dump_into_trash()
 	elif _near is ShopKiosk:
-		shop_requested.emit()
+		shop_requested.emit(_near.lines, _near.shop_title)
 	elif _near is Wardrobe:
 		wardrobe_requested.emit()
 	elif _near is ZoneDoor:
@@ -677,7 +677,7 @@ func _update_near() -> void:
 		if _near is TrashCan:
 			hint = "E: ausleeren"
 		elif _near is ShopKiosk:
-			hint = "E: Shop öffnen"
+			hint = "E: %s öffnen" % _near.shop_title
 		elif _near is Wardrobe:
 			hint = "E: Charakter anpassen"
 		elif _near is ZoneDoor:

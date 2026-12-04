@@ -2,12 +2,16 @@ class_name Lobby
 extends Node3D
 ## Foyer: das Herz der Open World. An der Nordwand führen neun Türen in die Säle
 ## der drei Kinos, man sucht sich selbst aus, wo man putzt. Gegenüber: Tür zum
-## Mitarbeiterraum, Shop und die Treppe in den Keller.
+## Mitarbeiterraum, Shop, der Kiosk mit frischem Popcorn aus der Fabrik und die
+## Treppe in den Keller.
 
 const WIDTH := 50.0
 const DEPTH := 18.0
 const HEIGHT := 5.0
 const DOOR_SPACING := 5.0
+
+var _sales: Label3D
+var _sales_timer := 0.0
 
 
 func _ready() -> void:
@@ -16,6 +20,13 @@ func _ready() -> void:
 	_build_doors()
 	_build_decor()
 	_build_lights()
+
+
+func _process(delta: float) -> void:
+	_sales_timer -= delta
+	if _sales_timer <= 0.0:
+		_sales_timer = 0.5
+		_refresh_sales()
 
 
 func player_spawn_point() -> Vector3:
@@ -92,6 +103,15 @@ func _build_doors() -> void:
 	staff.position = Vector3(-WIDTH / 2.0 + 4.0, 0, hd - 0.2)
 	add_child(staff)
 
+	var cellar := ZoneDoor.new()
+	cellar.name = "CellarDoor"
+	cellar.home_zone = Locations.LOBBY
+	cellar.target_zone = Locations.CELLAR
+	cellar.title = "KELLER\nPopcorn-Fabrik"
+	cellar.accent = Color(0.75, 0.75, 0.8)
+	cellar.position = Vector3(WIDTH / 2.0 - 5.0, 0, hd - 0.2)
+	add_child(cellar)
+
 
 func _build_decor() -> void:
 	var hd := DEPTH / 2.0
@@ -100,21 +120,23 @@ func _build_decor() -> void:
 	shop.position = Vector3(-6.0, 0, hd - 1.2)
 	shop.rotation.y = PI
 	add_child(shop)
-	# Kellertreppe: die Fabrik kommt hier hinunter.
-	var stairs := Node3D.new()
-	stairs.position = Vector3(WIDTH / 2.0 - 5.0, 0, hd - 1.5)
-	add_child(stairs)
-	Toon.box(stairs, Vector3(3.0, 0.05, 2.4), Color(0.12, 0.1, 0.12), Vector3(0, 0.02, 0))
-	for k in 4:
-		Toon.box(stairs, Vector3(3.0, 0.05, 0.35), Color(0.35, 0.3, 0.3), Vector3(0, 0.03, -0.9 + k * 0.6))
-	var cellar := Label3D.new()
-	cellar.text = "KELLER\nPopcorn-Fabrik"
-	cellar.font_size = 56
-	cellar.outline_size = 14
-	cellar.modulate = Color(0.7, 0.7, 0.75)
-	cellar.position = Vector3(0, 2.6, 1.3)
-	cellar.rotation.y = PI
-	stairs.add_child(cellar)
+	# Kiosk: hier wird das Popcorn aus der Fabrik verkauft.
+	var kiosk := Node3D.new()
+	kiosk.position = Vector3(-14.0, 0, hd - 1.2)
+	add_child(kiosk)
+	Toon.solid_box(kiosk, Vector3(3.0, 1.0, 0.9), Color(0.85, 0.2, 0.25), Vector3(0, 0.5, 0))
+	Toon.box(kiosk, Vector3(3.1, 0.08, 1.0), Color(1.0, 0.85, 0.3), Vector3(0, 1.04, 0))
+	for k in 5:
+		Toon.box(kiosk, Vector3(0.3, 0.45, 0.2), Color(0.9, 0.15, 0.2), Vector3(-1.0 + k * 0.5, 1.3, 0))
+		Toon.sphere(kiosk, 0.12, Color(1.0, 0.95, 0.75), Vector3(-1.0 + k * 0.5, 1.58, 0))
+	_sales = Label3D.new()
+	_sales.font_size = 52
+	_sales.outline_size = 14
+	_sales.modulate = Color(1.0, 0.85, 0.3)
+	_sales.position = Vector3(0, 2.6, 0.4)
+	_sales.rotation.y = PI
+	kiosk.add_child(_sales)
+	_refresh_sales()
 	# Kinoplakate und Sitzbänke.
 	var poster_colors := [Color(0.9, 0.3, 0.3), Color(0.3, 0.6, 0.95), Color(0.95, 0.75, 0.2), Color(0.5, 0.9, 0.5)]
 	for k in 4:
@@ -123,6 +145,13 @@ func _build_decor() -> void:
 		Toon.box(self, Vector3(1.4, 2.0, 0.06), poster_colors[k], Vector3(x, 2.2, hd - 0.2))
 	for x in [-14.0, 0.0, 14.0]:
 		Toon.solid_box(self, Vector3(3.0, 0.45, 0.8), Color(0.55, 0.12, 0.18), Vector3(x, 0.22, 3.5))
+
+
+func _refresh_sales() -> void:
+	if GameState.factory_active():
+		_sales.text = "KIOSK – FRISCHES POPCORN\naus dem Keller · ×%s\nverkauft: %d" % [Cellar._fmt_mult(GameState.factory_multiplier()), GameState.factory_sold]
+	else:
+		_sales.text = "KIOSK\n(Fabrik im Keller fehlt noch)"
 
 
 func _build_lights() -> void:

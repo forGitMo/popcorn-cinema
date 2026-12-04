@@ -1,6 +1,12 @@
 class_name ShopKiosk
 extends StaticBody3D
-## Popcorn-Theke, an der man mit E den Upgrade-Shop öffnet.
+## Popcorn-Theke, an der man mit E den Upgrade-Shop öffnet. Im Keller steht eine
+## zweite als Fabrik-Pult (andere Upgrade-Linien).
+
+## Upgrade-Linien, die dieser Shop zeigt, Titel im Shop und Schild über der Theke.
+var lines: Array = Upgrades.LINE_ORDER
+var shop_title := "Kino-Shop"
+var sign_text := "SHOP"
 
 
 func _ready() -> void:
@@ -19,7 +25,7 @@ func _ready() -> void:
 	Toon.sphere(self, 0.18, Color(1.0, 0.92, 0.6), Vector3(-0.6, counter.y + 0.45, 0))
 
 	var sign_label := Label3D.new()
-	sign_label.text = "SHOP"
+	sign_label.text = sign_text
 	sign_label.font_size = 96
 	sign_label.outline_size = 20
 	sign_label.modulate = Color(1.0, 0.85, 0.2)
