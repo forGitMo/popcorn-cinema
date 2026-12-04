@@ -2,6 +2,8 @@ class_name Upgrades
 ## Alle kaufbaren Upgrades. Jede Linie ist eine Liste von Stufen; Stufe 0 hat man von Anfang an.
 ## Upgrades gelten fürs ganze Team (geteiltes Geld, geteilte Ausrüstung im Koop).
 
+const _Locations := preload("res://scripts/locations.gd")
+
 ## Werkzeug: wie weit und wie schnell man Popcorn aufsammelt.
 const TOOLS := [
 	{"name": "Bloße Hand", "cost": 0, "radius": 1.4, "interval": 0.12,
@@ -57,7 +59,7 @@ const DRONES := [
 
 
 ## "hall" ist der aktuelle Saal (Level). Er wird nicht gekauft, sondern freigeputzt.
-static var LINES := {"tool": TOOLS, "container": CONTAINERS, "dump": DUMPERS, "drones": DRONES, "hall": Locations.shop_stages()}
+static var LINES := {"tool": TOOLS, "container": CONTAINERS, "dump": DUMPERS, "drones": DRONES, "hall": _Locations.shop_stages()}
 const LINE_NAMES := {"tool": "Werkzeug", "container": "Behälter", "dump": "Ausleeren", "drones": "Drohnen"}
 ## Diese Linien zeigt der Shop.
 const LINE_ORDER := ["tool", "container", "dump", "drones"]

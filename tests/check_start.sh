@@ -38,4 +38,24 @@ check "Import (wie im Editor)" --headless --import
 EXTRA=("${EXTRA_SAVE[@]}")
 check "Echter Start, 120 Frames im Menü" --quit-after 120
 check "Durchlauf Menü → Mitarbeiterraum → Saal" res://tests/smoke_flow.tscn
+
+# Veralteter Klassen-Cache: Wer ein Update zieht, hat oft noch den .godot-Ordner der
+# alten Version. Das Spiel muss trotzdem bis ins Menü starten. Dazu den Klassen-Cache
+# einer älteren Version (Standard: origin/main, sonst CACHE_REF) in eine Kopie legen.
+CACHE_REF="${CACHE_REF:-origin/main}"
+if git -C "$DIR" rev-parse --verify -q "$CACHE_REF" >/dev/null; then
+	TMP="$(mktemp -d)"
+	git -C "$DIR" archive "$CACHE_REF" | tar -x -C "$TMP/" --one-top-level=old
+	"$GODOT" --headless --path "$TMP/old" --import >/dev/null 2>&1
+	mkdir -p "$TMP/new"
+	(cd "$DIR" && tar -c --exclude=.git --exclude=.godot .) | tar -x -C "$TMP/new"
+	"$GODOT" --headless --path "$TMP/new" --import >/dev/null 2>&1
+	cp "$TMP/old/.godot/global_script_class_cache.cfg" "$TMP/new/.godot/"
+	SAVE_DIR="$DIR"; DIR="$TMP/new"
+	check "Start mit altem Klassen-Cache ($CACHE_REF)" --quit-after 120
+	DIR="$SAVE_DIR"
+	rm -rf "$TMP"
+else
+	echo "== Start mit altem Klassen-Cache: übersprungen ($CACHE_REF nicht gefunden)"
+fi
 exit $status
