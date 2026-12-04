@@ -3,9 +3,14 @@ extends CanvasLayer
 ## Charakter-Editor: links das Menü, rechts sieht man die eigene Figur von vorne.
 ## Öffnet sich beim Spielstart und an der Garderobe im Mitarbeiterraum.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Appearance := preload("res://scripts/appearance.gd")
+const _Player := preload("res://scripts/player.gd")
+
 signal closed
 
-var player: Player
+var player: _Player
 var _values := {}
 var _current := {}
 
@@ -34,10 +39,10 @@ func _ready() -> void:
 	vbox.add_child(_label("Dein Charakter", 46, Color(1.0, 0.85, 0.2)))
 	vbox.add_child(_label("So sieht dich dein Team beim Putzen.", 22, Color(0.85, 0.85, 0.9)))
 
-	for key in Appearance.ORDER:
+	for key in _Appearance.ORDER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		var name_label := _label(Appearance.LABELS[key], 26, Color.WHITE)
+		var name_label := _label(_Appearance.LABELS[key], 26, Color.WHITE)
 		name_label.custom_minimum_size.x = 150
 		row.add_child(name_label)
 		row.add_child(_arrow("◀", key, -1))
@@ -55,14 +60,14 @@ func _ready() -> void:
 	var random := _button("Zufällig")
 	random.pressed.connect(func():
 		Sfx.play("pop")
-		_apply(Appearance.random()))
+		_apply(_Appearance.random()))
 	vbox.add_child(random)
 	var done := _button("Fertig")
 	done.pressed.connect(close_creator)
 	vbox.add_child(done)
 
 
-func open_creator(p: Player) -> void:
+func open_creator(p: _Player) -> void:
 	player = p
 	_current = p.appearance.duplicate()
 	visible = true
@@ -90,21 +95,21 @@ func close_creator() -> void:
 ## Eine Option um `step` weiterschalten (mit Umlauf).
 func cycle(key: String, step: int) -> void:
 	var a := _current.duplicate()
-	var count: int = Appearance.OPTIONS[key].size()
+	var count: int = _Appearance.OPTIONS[key].size()
 	a[key] = posmod(int(a[key]) + step, count)
 	_apply(a)
 
 
 func _apply(a: Dictionary) -> void:
-	_current = Appearance.sanitize(a, player.color_index if player else 0)
+	_current = _Appearance.sanitize(a, player.color_index if player else 0)
 	if player:
 		player.request_appearance(_current)
 	_refresh()
 
 
 func _refresh() -> void:
-	for key in Appearance.ORDER:
-		_values[key].text = Appearance.OPTIONS[key][int(_current.get(key, 0))]
+	for key in _Appearance.ORDER:
+		_values[key].text = _Appearance.OPTIONS[key][int(_current.get(key, 0))]
 
 
 func _input(event: InputEvent) -> void:

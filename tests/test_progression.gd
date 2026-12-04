@@ -2,6 +2,17 @@ extends Node
 ## Tests für Level (Säle), Drohnen, Ende und Spielstand:
 ##   godot --headless res://tests/test_progression.tscn
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _EndingScreen := preload("res://scripts/ending_screen.gd")
+const _Hall := preload("res://scripts/hall.gd")
+const _Lobby := preload("res://scripts/lobby.gd")
+const _Locations := preload("res://scripts/locations.gd")
+const _Player := preload("res://scripts/player.gd")
+const _StaffRoom := preload("res://scripts/staff_room.gd")
+const _TrashCan := preload("res://scripts/trash_can.gd")
+const _Upgrades := preload("res://scripts/upgrades.gd")
+
 var _failures := 0
 
 
@@ -16,30 +27,30 @@ func _run() -> void:
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await _frames(10)
-	var player: Player = main.player
-	_check(main.location is StaffRoom and GameState.active_halls.is_empty(), "Start im Mitarbeiterraum, kein Saal geladen")
+	var player: _Player = main.player
+	_check(main.location is _StaffRoom and GameState.active_halls.is_empty(), "Start im Mitarbeiterraum, kein Saal geladen")
 
 	# Open World: direkt einen beliebigen Saal wählen.
 	main.travel(player, 2)
 	await _frames(5)
-	var hall: Hall = main.hall
+	var hall: _Hall = main.hall
 	_check(hall != null and hall.location_index == 2 and player.zone == 2, "Saal 3 frei wählbar")
-	_check(GameState.popcorn_value(2) == Locations.HALLS[2].value, "Popcorn aus Saal 3 bringt %d $" % GameState.popcorn_value(2))
+	_check(GameState.popcorn_value(2) == _Locations.HALLS[2].value, "Popcorn aus Saal 3 bringt %d $" % GameState.popcorn_value(2))
 	await _frames(5)
 	_check(GameState.hall_progress[2][1] == hall.carpet_popcorn + hall.loose_popcorn, "Zähler kennt die Popcorn-Menge (%d)" % GameState.hall_progress[2][1])
 
 	# Drohne sammelt ohne Spieler (der steht weit weg im Saal).
 	player.global_position = hall.to_global(Vector3(0, 0.1, hall.depth / 2.0 - 1.0))
-	GameState.add_money(Upgrades.DRONES[1].cost)
-	var money_before := GameState.money - Upgrades.DRONES[1].cost
+	GameState.add_money(_Upgrades.DRONES[1].cost)
+	var money_before := GameState.money - _Upgrades.DRONES[1].cost
 	_check(GameState.buy("drones"), "Drohne gekauft")
 	await _frames(2)
 	_check(hall.drones_root.get_child_count() == 1, "Drohne fliegt im Saal")
 	await _until(func(): return GameState.money > money_before, 25.0)
 	_check(GameState.money > money_before, "Drohne bringt Popcorn zum Mülleimer (+%d $)" % (GameState.money - money_before))
-	_check(GameState.money - money_before >= Locations.HALLS[2].value, "Preis des Saals gilt")
+	_check(GameState.money - money_before >= _Locations.HALLS[2].value, "Preis des Saals gilt")
 	# Ohne einzelne Stücke fegt die Drohne den Teppich.
-	var trash: TrashCan = _trash(hall)
+	var trash: _TrashCan = _trash(hall)
 	for p in hall.popcorn_root.get_children():
 		p.collect(trash)
 	var carpet_before: int = hall.carpet.remaining_count
@@ -52,9 +63,9 @@ func _run() -> void:
 	for d in hall.drones_root.get_children():
 		d.process_mode = Node.PROCESS_MODE_DISABLED
 	var cells_left: int = hall.carpet.remaining_count
-	main.travel(player, Locations.LOBBY)
+	main.travel(player, _Locations.LOBBY)
 	await _frames(3)
-	_check(main.location is Lobby, "Raus ins Foyer")
+	_check(main.location is _Lobby, "Raus ins Foyer")
 	await _until(func(): return GameState.active_halls.is_empty(), 6.0)
 	_check(GameState.active_halls.is_empty() and GameState.hall_states.has(2), "Leerer Saal wird entladen, Stand gemerkt")
 	main.travel(player, 2)
@@ -76,7 +87,7 @@ func _run() -> void:
 	_check(GameState.finale == GameState.Finale.NONE, "Ein Saal ist noch nicht das Ende")
 
 	# Spielstand speichern und laden (ohne Datei), mit Saal-Zuständen.
-	main.travel(player, Locations.LOBBY)
+	main.travel(player, _Locations.LOBBY)
 	main.travel(player, 0)
 	await _frames(5)
 	await _until(func(): return main.hall and main.hall._started, 3.0)
@@ -103,7 +114,7 @@ func _run() -> void:
 	_check(main.hall.carpet.remaining_count == swept, "Gefegte Bahnen überstehen Speichern und Laden")
 
 	# Alle Säle sauber = Spiel geschafft.
-	for i in Locations.HALLS.size():
+	for i in _Locations.HALLS.size():
 		if i != 0:
 			GameState.mark_hall_clean(i)
 	_check(GameState.finale == GameState.Finale.NONE, "Acht von neun reichen nicht")
@@ -111,21 +122,21 @@ func _run() -> void:
 	await _until(func(): return GameState.finale == GameState.Finale.DONE, 10.0)
 	_check(GameState.finale == GameState.Finale.DONE, "Alle Säle sauber = Spiel geschafft")
 	await _frames(2)
-	var ending := main.get_children().filter(func(n): return n is EndingScreen)
+	var ending := main.get_children().filter(func(n): return n is _EndingScreen)
 	_check(ending.size() == 1, "Abspann wird gezeigt")
 
 	print("\n%s: %d Fehler" % ["OK" if _failures == 0 else "FEHLGESCHLAGEN", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
-func _trash(hall: Hall) -> TrashCan:
+func _trash(hall: _Hall) -> _TrashCan:
 	for t in get_tree().get_nodes_in_group("trash_can"):
 		if hall.is_ancestor_of(t):
 			return t
 	return null
 
 
-func _clear_hall(hall: Hall) -> void:
+func _clear_hall(hall: _Hall) -> void:
 	var trash := _trash(hall)
 	for d in hall.drones_root.get_children():
 		d.carried = 0

@@ -2,6 +2,10 @@ class_name ShopUI
 extends CanvasLayer
 ## Upgrade-Shop: eine Zeile pro Upgrade-Linie mit Kaufen-Knopf.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Upgrades := preload("res://scripts/upgrades.gd")
+
 signal closed
 
 var _rows := {}
@@ -9,7 +13,7 @@ var _panel: PanelContainer
 var _money_label: Label
 var _title: Label
 ## Welche Upgrade-Linien gerade angezeigt werden (Theke oder Fabrik-Pult).
-var _lines: Array = Upgrades.LINE_ORDER
+var _lines: Array = _Upgrades.LINE_ORDER
 
 
 func _ready() -> void:
@@ -45,7 +49,7 @@ func _ready() -> void:
 	_money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_money_label)
 
-	for line in Upgrades.LINE_ORDER + Upgrades.FACTORY_ORDER:
+	for line in _Upgrades.LINE_ORDER + _Upgrades.FACTORY_ORDER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 24)
 		var info := VBoxContainer.new()
@@ -87,7 +91,7 @@ func _on_money_changed(_amount: int) -> void:
 	_refresh()
 
 
-func open_shop(lines: Array = Upgrades.LINE_ORDER, title := "Kino-Shop") -> void:
+func open_shop(lines: Array = _Upgrades.LINE_ORDER, title := "Kino-Shop") -> void:
 	_lines = lines
 	_title.text = title
 	for line in _rows:
@@ -119,7 +123,7 @@ func _refresh() -> void:
 		var row: Dictionary = _rows[line]
 		var cur := GameState.current(line)
 		var nxt := GameState.next_upgrade(line)
-		row.head.text = "%s: %s" % [Upgrades.LINE_NAMES[line], cur.name]
+		row.head.text = "%s: %s" % [_Upgrades.LINE_NAMES[line], cur.name]
 		if nxt.is_empty():
 			row.desc.text = "Alles gekauft."
 			row.button.text = "Maximum"

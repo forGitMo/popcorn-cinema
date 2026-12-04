@@ -1,12 +1,16 @@
 extends Control
 ## Hauptmenü: Allein spielen, Koop hosten oder einem Koop-Spiel beitreten.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _SettingsPanel := preload("res://scripts/settings_panel.gd")
+
 const GAME_SCENE := "res://scenes/main.tscn"
 
 var _name_edit: LineEdit
 var _address_edit: LineEdit
 var _message: Label
-var _settings: SettingsPanel
+var _settings: _SettingsPanel
 
 
 func _ready() -> void:
@@ -52,7 +56,7 @@ func _ready() -> void:
 	box.add_child(_label("Host-Port: %d (UDP). Im LAN die IP des Host-Rechners eintragen." % Net.DEFAULT_PORT, 18, Color(0.7, 0.7, 0.75)))
 	var settings_toggle := _button("Einstellungen", func(): _settings.visible = not _settings.visible)
 	box.add_child(settings_toggle)
-	_settings = SettingsPanel.new()
+	_settings = _SettingsPanel.new()
 	_settings.visible = false
 	box.add_child(_settings)
 	box.add_child(_button("Beenden", get_tree().quit))

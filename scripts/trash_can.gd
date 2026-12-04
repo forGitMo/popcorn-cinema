@@ -4,6 +4,12 @@ extends StaticBody3D
 ## stattdessen in den Keller und bringt dort mehr).
 ## Spieler können außerdem ihre Hand direkt davor ausleeren (Taste E).
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Layers := preload("res://scripts/layers.gd")
+const _Popcorn := preload("res://scripts/popcorn.gd")
+const _Toon := preload("res://scripts/toon.gd")
+
 const HEIGHT := 1.0
 
 ## Aus welchem Saal das Popcorn kommt (bestimmt den Preis). Setzt der Saal.
@@ -17,23 +23,23 @@ var _chute: MeshInstance3D
 func _ready() -> void:
 	add_to_group("trash_can")
 	add_to_group("interactable")
-	collision_layer = Layers.WORLD
+	collision_layer = _Layers.WORLD
 	collision_mask = 0
 
 	var body := CylinderMesh.new()
 	body.top_radius = RADIUS
 	body.bottom_radius = RADIUS * 0.82
 	body.height = HEIGHT
-	Toon.mesh(self, body, Color(0.2, 0.62, 0.38), Vector3(0, HEIGHT / 2.0, 0))
+	_Toon.mesh(self, body, Color(0.2, 0.62, 0.38), Vector3(0, HEIGHT / 2.0, 0))
 	var rim := TorusMesh.new()
 	rim.inner_radius = RADIUS - 0.05
 	rim.outer_radius = RADIUS + 0.05
-	Toon.mesh(self, rim, Color(0.15, 0.45, 0.28), Vector3(0, HEIGHT, 0))
+	_Toon.mesh(self, rim, Color(0.15, 0.45, 0.28), Vector3(0, HEIGHT, 0))
 	var hole := CylinderMesh.new()
 	hole.top_radius = RADIUS - 0.04
 	hole.bottom_radius = RADIUS - 0.04
 	hole.height = 0.02
-	Toon.mesh(self, hole, Color(0.05, 0.05, 0.05), Vector3(0, HEIGHT - 0.005, 0))
+	_Toon.mesh(self, hole, Color(0.05, 0.05, 0.05), Vector3(0, HEIGHT - 0.005, 0))
 
 	_label = Label3D.new()
 	_label.font_size = 48
@@ -46,7 +52,7 @@ func _ready() -> void:
 	tube.top_radius = 0.16
 	tube.bottom_radius = 0.16
 	tube.height = 0.7
-	_chute = Toon.mesh(self, tube, Color(0.75, 0.75, 0.8), Vector3(RADIUS + 0.12, 0.35, 0))
+	_chute = _Toon.mesh(self, tube, Color(0.75, 0.75, 0.8), Vector3(RADIUS + 0.12, 0.35, 0))
 	GameState.upgrades_changed.connect(_refresh_label)
 	_refresh_label()
 
@@ -61,7 +67,7 @@ func _ready() -> void:
 	# Fangbereich oberhalb der Öffnung (großzügig, damit Werfen Spaß macht).
 	var catch_area := Area3D.new()
 	catch_area.collision_layer = 0
-	catch_area.collision_mask = Layers.POPCORN
+	catch_area.collision_mask = _Layers.POPCORN
 	catch_area.position.y = HEIGHT + 0.15
 	var catch_shape := CollisionShape3D.new()
 	var catch_cyl := CylinderShape3D.new()
@@ -76,7 +82,7 @@ func _ready() -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if not multiplayer.is_server():
 		return
-	if body is Popcorn and not body.collected:
+	if body is _Popcorn and not body.collected:
 		body.collect(self)
 		_pay(1)
 
@@ -143,7 +149,7 @@ func _burst() -> void:
 	mesh.height = 0.1
 	mesh.radial_segments = 6
 	mesh.rings = 3
-	mesh.material = Toon.mat(Color(1.0, 0.85, 0.3), 0.5)
+	mesh.material = _Toon.mat(Color(1.0, 0.85, 0.3), 0.5)
 	p.mesh = mesh
 	p.position.y = HEIGHT + 0.1
 	add_child(p)

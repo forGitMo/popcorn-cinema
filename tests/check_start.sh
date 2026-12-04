@@ -16,7 +16,8 @@ check() {
 	local title="$1"; shift
 	echo "== $title"
 	local out
-	out="$("$GODOT" --path "$DIR" "${EXTRA[@]}" "$@" 2>&1)"
+	# Hängt das Spiel (z. B. graues Fenster nach einem Skriptfehler), gilt das als Fehler.
+	out="$(timeout 300 "$GODOT" --path "$DIR" "${EXTRA[@]}" "$@" 2>&1)"
 	local code=$?
 	local problems
 	# Godot schreibt die Herkunft eines Fehlers in die Zeile danach ("at: …"):
@@ -53,6 +54,13 @@ if git -C "$DIR" rev-parse --verify -q "$CACHE_REF" >/dev/null; then
 	cp "$TMP/old/.godot/global_script_class_cache.cfg" "$TMP/new/.godot/"
 	SAVE_DIR="$DIR"; DIR="$TMP/new"
 	check "Start mit altem Klassen-Cache ($CACHE_REF)" --quit-after 120
+	check "Durchlauf mit altem Klassen-Cache ($CACHE_REF)" res://tests/smoke_flow.tscn
+	# Härtester Fall: ein Klassen-Cache, der gar keine Klassen kennt (älter als jedes
+	# Release). Kein Skript darf von globalen Klassennamen abhängen.
+	printf 'list=[]\n' > "$TMP/new/.godot/global_script_class_cache.cfg"
+	check "Start mit leerem Klassen-Cache" --quit-after 120
+	printf 'list=[]\n' > "$TMP/new/.godot/global_script_class_cache.cfg"
+	check "Durchlauf mit leerem Klassen-Cache" res://tests/smoke_flow.tscn
 	DIR="$SAVE_DIR"
 	rm -rf "$TMP"
 else

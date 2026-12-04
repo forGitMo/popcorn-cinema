@@ -4,11 +4,17 @@ extends Node3D
 ## R drehen, Linksklick bauen, Rechtsklick abreißen. Zeigt eine Vorschau am Boden
 ## (grün = geht, rot = geht nicht). Gebaut wird beim Host (HallMachines).
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Hall := preload("res://scripts/hall.gd")
+const _HallMachines := preload("res://scripts/hall_machines.gd")
+const _Player := preload("res://scripts/player.gd")
+
 const REACH := 7.0
 
-var player: Player
+var player: _Player
 var active := false
-var kind: int = HallMachines.Kind.BELT
+var kind: int = _HallMachines.Kind.BELT
 var dir := 0
 ## Ziel unter dem Fadenkreuz (gültig, wenn has_target).
 var target_cell := Vector2i.ZERO
@@ -40,7 +46,7 @@ func _ready() -> void:
 	_layer.add_child(_panel)
 
 
-func _hall() -> Hall:
+func _hall() -> _Hall:
 	return player._hall() if player else null
 
 
@@ -78,11 +84,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("rotate"):
 		rotate_dir()
 	elif event.is_action_pressed("slot_1"):
-		select(HallMachines.BUILD_ORDER[0])
+		select(_HallMachines.BUILD_ORDER[0])
 	elif event.is_action_pressed("slot_2"):
-		select(HallMachines.BUILD_ORDER[1])
+		select(_HallMachines.BUILD_ORDER[1])
 	elif event.is_action_pressed("slot_3"):
-		select(HallMachines.BUILD_ORDER[2])
+		select(_HallMachines.BUILD_ORDER[2])
 	elif event.is_action_pressed("grab") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		place()
 	elif event.is_action_pressed("throw") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -95,7 +101,7 @@ func place() -> bool:
 	if hall == null or not has_target or not hall.machines.can_build(target_cell):
 		Sfx.play("deny")
 		return false
-	if not GameState.can_afford(HallMachines.KINDS[kind].cost):
+	if not GameState.can_afford(_HallMachines.KINDS[kind].cost):
 		Sfx.play("deny")
 		return false
 	Sfx.play("buy")
@@ -134,7 +140,7 @@ func _update_target() -> void:
 	if t <= 0.0 or t > REACH:
 		return
 	var local := hall.to_local(from + ray * t)
-	target_cell = HallMachines.cell_at(local)
+	target_cell = _HallMachines.cell_at(local)
 	has_target = true
 
 
@@ -145,7 +151,7 @@ func _update_ghost() -> void:
 	if key != _ghost_key or _ghost == null:
 		if _ghost:
 			_ghost.queue_free()
-		_ghost = HallMachines.make_model(HallMachines.Kind.BELT if removing else kind, 0 if removing else dir, true)
+		_ghost = _HallMachines.make_model(_HallMachines.Kind.BELT if removing else kind, 0 if removing else dir, true)
 		if removing:
 			_ghost.scale = Vector3(1.05, 4.0, 1.05)
 		add_child(_ghost)
@@ -153,16 +159,16 @@ func _update_ghost() -> void:
 	_ghost.visible = has_target
 	if not has_target:
 		return
-	_ghost.global_position = hall.to_global(HallMachines.cell_center(target_cell)) + Vector3.UP * 0.01
-	var ok := not removing and hall.machines.can_build(target_cell) and GameState.can_afford(HallMachines.KINDS[kind].cost)
+	_ghost.global_position = hall.to_global(_HallMachines.cell_center(target_cell)) + Vector3.UP * 0.01
+	var ok := not removing and hall.machines.can_build(target_cell) and GameState.can_afford(_HallMachines.KINDS[kind].cost)
 	_apply_mat(_ghost, _ok_mat if ok else _bad_mat)
 
 
 func _refresh_panel() -> void:
 	var parts := []
-	for i in HallMachines.BUILD_ORDER.size():
-		var k: int = HallMachines.BUILD_ORDER[i]
-		var info: Dictionary = HallMachines.KINDS[k]
+	for i in _HallMachines.BUILD_ORDER.size():
+		var k: int = _HallMachines.BUILD_ORDER[i]
+		var info: Dictionary = _HallMachines.KINDS[k]
 		var text := "%d: %s (%d $)" % [i + 1, info.name, info.cost]
 		parts.append("[ %s ]" % text if k == kind else text)
 	var arrows := ["↑", "→", "↓", "←"]

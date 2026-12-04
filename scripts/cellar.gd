@@ -5,6 +5,14 @@ extends Node3D
 ## Förderband, läuft durch die gekauften Maschinen und wird oben am Kiosk verkauft.
 ## Am Fabrik-Pult kauft man Maschinen und schnellere Bänder.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Locations := preload("res://scripts/locations.gd")
+const _ShopKiosk := preload("res://scripts/shop_kiosk.gd")
+const _Toon := preload("res://scripts/toon.gd")
+const _Upgrades := preload("res://scripts/upgrades.gd")
+const _ZoneDoor := preload("res://scripts/zone_door.gd")
+
 const WIDTH := 32.0
 const DEPTH := 14.0
 const HEIGHT := 4.0
@@ -67,37 +75,37 @@ func _process(delta: float) -> void:
 func _build_room() -> void:
 	var hw := WIDTH / 2.0
 	var hd := DEPTH / 2.0
-	Toon.solid_box(self, Vector3(WIDTH, 0.2, DEPTH), Color(0.38, 0.38, 0.4), Vector3(0, -0.1, 0))
+	_Toon.solid_box(self, Vector3(WIDTH, 0.2, DEPTH), Color(0.38, 0.38, 0.4), Vector3(0, -0.1, 0))
 	# Gelbe Sicherheitslinien rund ums Band.
 	for z in [BELT_Z - 1.0, BELT_Z + 1.0]:
-		Toon.box(self, Vector3(BELT_END - BELT_START + 2.0, 0.01, 0.1), Color(1.0, 0.8, 0.1), Vector3((BELT_START + BELT_END) / 2.0, 0.01, z))
+		_Toon.box(self, Vector3(BELT_END - BELT_START + 2.0, 0.01, 0.1), Color(1.0, 0.8, 0.1), Vector3((BELT_START + BELT_END) / 2.0, 0.01, z))
 	var wall := Color(0.45, 0.42, 0.4)
 	var y := HEIGHT / 2.0
-	Toon.solid_box(self, Vector3(WIDTH, HEIGHT, 0.3), wall, Vector3(0, y, -hd))
-	Toon.solid_box(self, Vector3(WIDTH, HEIGHT, 0.3), wall, Vector3(0, y, hd))
-	Toon.solid_box(self, Vector3(0.3, HEIGHT, DEPTH), wall, Vector3(-hw, y, 0))
-	Toon.solid_box(self, Vector3(0.3, HEIGHT, DEPTH), wall, Vector3(hw, y, 0))
-	Toon.box(self, Vector3(WIDTH, 0.2, DEPTH), Color(0.25, 0.24, 0.24), Vector3(0, HEIGHT + 0.1, 0))
+	_Toon.solid_box(self, Vector3(WIDTH, HEIGHT, 0.3), wall, Vector3(0, y, -hd))
+	_Toon.solid_box(self, Vector3(WIDTH, HEIGHT, 0.3), wall, Vector3(0, y, hd))
+	_Toon.solid_box(self, Vector3(0.3, HEIGHT, DEPTH), wall, Vector3(-hw, y, 0))
+	_Toon.solid_box(self, Vector3(0.3, HEIGHT, DEPTH), wall, Vector3(hw, y, 0))
+	_Toon.box(self, Vector3(WIDTH, 0.2, DEPTH), Color(0.25, 0.24, 0.24), Vector3(0, HEIGHT + 0.1, 0))
 	# Rohre an der Decke.
 	for z in [-hd + 0.6, hd - 0.6]:
 		var pipe := CylinderMesh.new()
 		pipe.top_radius = 0.12
 		pipe.bottom_radius = 0.12
 		pipe.height = WIDTH
-		Toon.mesh(self, pipe, Color(0.6, 0.35, 0.2), Vector3(0, HEIGHT - 0.3, z)).rotation.z = PI / 2.0
+		_Toon.mesh(self, pipe, Color(0.6, 0.35, 0.2), Vector3(0, HEIGHT - 0.3, z)).rotation.z = PI / 2.0
 
-	var door := ZoneDoor.new()
+	var door := _ZoneDoor.new()
 	door.name = "Door"
-	door.home_zone = Locations.CELLAR
-	door.target_zone = Locations.LOBBY
+	door.home_zone = _Locations.CELLAR
+	door.target_zone = _Locations.LOBBY
 	door.title = "ZUM FOYER"
 	door.accent = Color(1.0, 0.85, 0.3)
 	door.position = Vector3(-12.0, 0, hd - 0.2)
 	add_child(door)
 
-	var pult := ShopKiosk.new()
+	var pult := _ShopKiosk.new()
 	pult.name = "FactoryShop"
-	pult.lines = Upgrades.FACTORY_ORDER
+	pult.lines = _Upgrades.FACTORY_ORDER
 	pult.shop_title = "Popcorn-Fabrik"
 	pult.sign_text = "FABRIK"
 	pult.position = Vector3(-4.0, 0, hd - 1.4)
@@ -125,8 +133,8 @@ func _build_room() -> void:
 func _build_belt() -> void:
 	var length := BELT_END - BELT_START
 	var mid := (BELT_START + BELT_END) / 2.0
-	Toon.solid_box(self, Vector3(length, BELT_Y - 0.05, 1.0), Color(0.3, 0.3, 0.33), Vector3(mid, (BELT_Y - 0.05) / 2.0, BELT_Z))
-	Toon.box(self, Vector3(length, 0.06, 0.85), Color(0.12, 0.12, 0.12), Vector3(mid, BELT_Y - 0.02, BELT_Z))
+	_Toon.solid_box(self, Vector3(length, BELT_Y - 0.05, 1.0), Color(0.3, 0.3, 0.33), Vector3(mid, (BELT_Y - 0.05) / 2.0, BELT_Z))
+	_Toon.box(self, Vector3(length, 0.06, 0.85), Color(0.12, 0.12, 0.12), Vector3(mid, BELT_Y - 0.02, BELT_Z))
 	# Rutsche von oben (aus den Mülleimern) an den Anfang des Bandes.
 	_chute = Node3D.new()
 	_chute.position = Vector3(BELT_START + 0.4, 0, BELT_Z)
@@ -135,7 +143,7 @@ func _build_belt() -> void:
 	tube.top_radius = 0.45
 	tube.bottom_radius = 0.35
 	tube.height = HEIGHT - BELT_Y - 0.6
-	Toon.mesh(_chute, tube, Color(0.75, 0.75, 0.8), Vector3(0, BELT_Y + 0.6 + tube.height / 2.0, 0))
+	_Toon.mesh(_chute, tube, Color(0.75, 0.75, 0.8), Vector3(0, BELT_Y + 0.6 + tube.height / 2.0, 0))
 	var chute_label := Label3D.new()
 	chute_label.text = "RUTSCHE\naus allen Mülleimern"
 	chute_label.font_size = 40
@@ -148,7 +156,7 @@ func _build_belt() -> void:
 	lift.top_radius = 0.4
 	lift.bottom_radius = 0.4
 	lift.height = HEIGHT - BELT_Y
-	Toon.mesh(self, lift, Color(0.95, 0.75, 0.2), Vector3(BELT_END + 0.3, BELT_Y + lift.height / 2.0, BELT_Z))
+	_Toon.mesh(self, lift, Color(0.95, 0.75, 0.2), Vector3(BELT_END + 0.3, BELT_Y + lift.height / 2.0, BELT_Z))
 	var kiosk_label := Label3D.new()
 	kiosk_label.text = "↑ ZUM KIOSK"
 	kiosk_label.font_size = 48
@@ -161,16 +169,16 @@ func _build_belt() -> void:
 
 func _build_stations() -> void:
 	for i in STATIONS.size():
-		var stage: Dictionary = Upgrades.FACTORY[i + 1]
+		var stage: Dictionary = _Upgrades.FACTORY[i + 1]
 		var station := Node3D.new()
 		station.position = Vector3(STATIONS[i], 0, BELT_Z)
 		add_child(station)
 		var parts: Array = []
 		# Ein Tor über dem Band: zwei Säulen und ein Kasten oben, das Popcorn fährt durch.
 		for side in [-1.0, 1.0]:
-			parts.append(Toon.solid_box(station, Vector3(1.6, 1.9, 0.3), Color.WHITE, Vector3(0, 0.95, side * 0.75)))
-		parts.append(Toon.solid_box(station, Vector3(1.6, 0.8, 1.8), Color.WHITE, Vector3(0, 2.3, 0)))
-		var light := Toon.sphere(station, 0.15, Color.WHITE, Vector3(0, 2.85, 0))
+			parts.append(_Toon.solid_box(station, Vector3(1.6, 1.9, 0.3), Color.WHITE, Vector3(0, 0.95, side * 0.75)))
+		parts.append(_Toon.solid_box(station, Vector3(1.6, 0.8, 1.8), Color.WHITE, Vector3(0, 2.3, 0)))
+		var light := _Toon.sphere(station, 0.15, Color.WHITE, Vector3(0, 2.85, 0))
 		var label := Label3D.new()
 		label.font_size = 40
 		label.outline_size = 12
@@ -194,7 +202,7 @@ func _build_pieces() -> void:
 		mm.visible_instance_count = 0
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = Toon.mat(color)
+		mmi.material_override = _Toon.mat(color)
 		add_child(mmi)
 		_pieces.append(mm)
 
@@ -215,7 +223,7 @@ func _build_lights() -> void:
 		light.omni_range = 10.0
 		light.position = Vector3(x, HEIGHT - 0.5, 0)
 		add_child(light)
-		Toon.box(self, Vector3(1.2, 0.08, 0.3), Color(1, 1, 0.9), Vector3(x, HEIGHT - 0.05, 0)).material_override = Toon.mat(Color(1, 1, 0.9), 2.0)
+		_Toon.box(self, Vector3(1.2, 0.08, 0.3), Color(1, 1, 0.9), Vector3(x, HEIGHT - 0.05, 0)).material_override = _Toon.mat(Color(1, 1, 0.9), 2.0)
 
 
 ## Maschinen und Rutsche zeigen, was gekauft ist.
@@ -228,8 +236,8 @@ func _refresh() -> void:
 		var owned := level >= i + 1
 		var color: Color = st.color if owned else Color(0.22, 0.22, 0.25)
 		for body in st.parts:
-			body.get_child(0).material_override = Toon.mat(color)
-		st.light.material_override = Toon.mat(color if owned else Color(0.1, 0.1, 0.1), 2.0 if owned else 0.0)
+			body.get_child(0).material_override = _Toon.mat(color)
+		st.light.material_override = _Toon.mat(color if owned else Color(0.1, 0.1, 0.1), 2.0 if owned else 0.0)
 		if owned:
 			st.label.text = "%s\n×%s" % [st.stage.name, _fmt_mult(st.stage.value)]
 			st.label.modulate = Color.WHITE

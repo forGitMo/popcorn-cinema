@@ -2,13 +2,19 @@ class_name Hud
 extends CanvasLayer
 ## Anzeige: Geld, Popcorn in der Hand, Fadenkreuz und Steuerungshinweise.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Cellar := preload("res://scripts/cellar.gd")
+const _Locations := preload("res://scripts/locations.gd")
+const _Player := preload("res://scripts/player.gd")
+
 var _money_label: Label
 var _carry_label: Label
 var _context_label: Label
 var _location_label: Label
 var _banner: Label
-var _player: Player
-var _zone := Locations.STAFF
+var _player: _Player
+var _zone := _Locations.STAFF
 var _progress: ProgressBar
 var _progress_label: Label
 
@@ -87,7 +93,7 @@ func _ready() -> void:
 	_refresh_progress()
 
 
-func bind_player(player: Player) -> void:
+func bind_player(player: _Player) -> void:
 	_player = player
 	player.carried_changed.connect(_on_carried_changed)
 	player.interact_hint_changed.connect(_on_interact_hint_changed)
@@ -120,7 +126,7 @@ func _on_interact_hint_changed(text: String) -> void:
 
 func _process(_delta: float) -> void:
 	# Ort der eigenen Figur kann sich jederzeit ändern (Türen).
-	var zone := _player.zone if _player else Locations.STAFF
+	var zone := _player.zone if _player else _Locations.STAFF
 	if zone != _zone:
 		_zone = zone
 		_refresh_info()
@@ -129,11 +135,11 @@ func _process(_delta: float) -> void:
 
 func _refresh_info() -> void:
 	if _zone >= 0:
-		_location_label.text = "%s  ·  %d $ pro Popcorn" % [Locations.hall_title(_zone), GameState.popcorn_value(_zone)]
+		_location_label.text = "%s  ·  %d $ pro Popcorn" % [_Locations.hall_title(_zone), GameState.popcorn_value(_zone)]
 		if GameState.factory_active():
-			_location_label.text += "  ·  Fabrik ×%s" % Cellar._fmt_mult(GameState.factory_multiplier())
+			_location_label.text += "  ·  Fabrik ×%s" % _Cellar._fmt_mult(GameState.factory_multiplier())
 	else:
-		_location_label.text = "%s  ·  Säle sauber: %d / %d" % [Locations.zone_name(_zone), GameState.halls_clean.size(), Locations.HALLS.size()]
+		_location_label.text = "%s  ·  Säle sauber: %d / %d" % [_Locations.zone_name(_zone), GameState.halls_clean.size(), _Locations.HALLS.size()]
 
 
 func _refresh_progress() -> void:
@@ -149,8 +155,8 @@ func _refresh_progress() -> void:
 
 
 func _on_hall_cleaned(index: int) -> void:
-	_banner.text = "Saal sauber!" if index == _zone else "%s ist sauber!" % Locations.HALLS[index].hall
-	if GameState.halls_clean.size() >= Locations.HALLS.size():
+	_banner.text = "Saal sauber!" if index == _zone else "%s ist sauber!" % _Locations.HALLS[index].hall
+	if GameState.halls_clean.size() >= _Locations.HALLS.size():
 		_banner.text = "Alles sauber!"
 	_banner.visible = true
 	_banner.scale = Vector2.ONE * 0.3

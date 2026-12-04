@@ -3,6 +3,13 @@ extends Node
 ##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [hall=0] [shop] [guests=3] [staff] [lobby] [cellar] [factory=3] [stock=80] [machines] [build] [creator] [stripes] [sweep]
 ## Ohne `staff` oder `lobby` geht es gleich in Saal `hall`.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Appearance := preload("res://scripts/appearance.gd")
+const _HallMachines := preload("res://scripts/hall_machines.gd")
+const _Locations := preload("res://scripts/locations.gd")
+const _Player := preload("res://scripts/player.gd")
+
 func _ready() -> void:
 	var args := {}
 	for a in OS.get_cmdline_user_args():
@@ -13,7 +20,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.5).timeout
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var player: Player = main.player
+	var player: _Player = main.player
 	GameState.levels.tool = int(args.get("tool", "0"))
 	GameState.levels.container = int(args.get("container", "0"))
 	GameState.levels.drones = int(args.get("drones", "0"))
@@ -24,9 +31,9 @@ func _ready() -> void:
 	GameState.add_money(int(args.get("money", "0")))
 	GameState.upgrades_changed.emit()
 	if args.has("cellar"):
-		main.travel(player, Locations.CELLAR)
+		main.travel(player, _Locations.CELLAR)
 	elif args.has("lobby"):
-		main.travel(player, Locations.LOBBY)
+		main.travel(player, _Locations.LOBBY)
 	elif not args.has("staff"):
 		main.travel(player, int(args.get("hall", "0")))
 	await get_tree().process_frame
@@ -35,11 +42,11 @@ func _ready() -> void:
 	# Platzhalter-Mitspieler (nur Optik, offline nicht steuerbar).
 	for i in int(args.get("guests", "0")):
 		main.spawn_player(100 + i, ["Lea", "Tom", "Mia", "Ben", "Ida"][i % 5])
-		var guest: Player = main.players_root.get_node(str(100 + i))
+		var guest: _Player = main.players_root.get_node(str(100 + i))
 		guest.global_position = main.location.player_spawn_point() + Vector3(-1.5 + i * 1.6, 0, 0.8 - i * 0.5)
 		guest.rotation.y = PI + 0.4 * (i - 1)
 		seed(i * 7 + 3)
-		guest.appearance = Appearance.random()
+		guest.appearance = _Appearance.random()
 	if args.has("pause"):
 		main._open_pause()
 	if args.has("shop"):
@@ -49,14 +56,14 @@ func _ready() -> void:
 	player.rotation.y = deg_to_rad(float(args.get("yaw", "25")))
 	if args.has("machines") and main.hall:
 		# Eine kleine Anlage vor der Kamera: Saugrohr → Bänder → Mülleimer.
-		var m: HallMachines = main.hall.machines
+		var m: _HallMachines = main.hall.machines
 		GameState.add_money(5000)
-		var base := HallMachines.cell_at(main.hall.to_local(player.global_position)) + Vector2i(-2, -4)
-		m.request_build(HallMachines.Kind.SUCKER, base, 1)
+		var base := _HallMachines.cell_at(main.hall.to_local(player.global_position)) + Vector2i(-2, -4)
+		m.request_build(_HallMachines.Kind.SUCKER, base, 1)
 		for k in 4:
-			m.request_build(HallMachines.Kind.BELT, base + Vector2i(1 + k, 0), 1)
-		m.request_build(HallMachines.Kind.BELT, base + Vector2i(5, 0), 0)
-		m.request_build(HallMachines.Kind.BIN, base + Vector2i(5, -1), 0)
+			m.request_build(_HallMachines.Kind.BELT, base + Vector2i(1 + k, 0), 1)
+		m.request_build(_HallMachines.Kind.BELT, base + Vector2i(5, 0), 0)
+		m.request_build(_HallMachines.Kind.BIN, base + Vector2i(5, -1), 0)
 	if args.has("build"):
 		main.build_tool.set_active(true)
 	if args.has("ending"):

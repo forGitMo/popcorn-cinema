@@ -2,6 +2,10 @@ extends Node
 ## Entwickler-Werkzeug: misst, wie schnell ein Saal mit viel Popcorn läuft.
 ##   godot --headless res://tests/perf_check.tscn -- [saal-index]
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Locations := preload("res://scripts/locations.gd")
+
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -9,7 +13,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	var index := int(args[0]) if args.size() > 0 else Locations.HALLS.size() - 1
+	var index := int(args[0]) if args.size() > 0 else _Locations.HALLS.size() - 1
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await get_tree().process_frame

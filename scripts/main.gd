@@ -7,15 +7,31 @@ extends Node3D
 ## Startet das Netzwerk selbst (Net.start), damit Clients die Szene schon geladen
 ## haben, bevor der Host ihnen Spieler und Popcorn schickt.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _BuildTool := preload("res://scripts/build_tool.gd")
+const _Cellar := preload("res://scripts/cellar.gd")
+const _CharacterCreator := preload("res://scripts/character_creator.gd")
+const _EndingScreen := preload("res://scripts/ending_screen.gd")
+const _Hall := preload("res://scripts/hall.gd")
+const _Hud := preload("res://scripts/hud.gd")
+const _Lobby := preload("res://scripts/lobby.gd")
+const _Locations := preload("res://scripts/locations.gd")
+const _PauseMenu := preload("res://scripts/pause_menu.gd")
+const _Player := preload("res://scripts/player.gd")
+const _ShopUI := preload("res://scripts/shop_ui.gd")
+const _StaffRoom := preload("res://scripts/staff_room.gd")
+const _Upgrades := preload("res://scripts/upgrades.gd")
+
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const MENU_SCENE := "res://scenes/menu.tscn"
 
 ## So lange darf ein Saal leer stehen, bevor er entladen wird.
 const UNLOAD_AFTER := 3.0
 
-var staff_room: StaffRoom
-var lobby: Lobby
-var cellar: Cellar
+var staff_room: _StaffRoom
+var lobby: _Lobby
+var cellar: _Cellar
 ## Geladene Säle: Index → Hall.
 var halls := {}
 ## Ort der eigenen Figur: StaffRoom, Lobby, Cellar oder Hall.
@@ -23,19 +39,19 @@ var location: Node3D:
 	get:
 		return zone_node(player.zone) if player else staff_room
 ## Saal der eigenen Figur (null außerhalb der Säle).
-var hall: Hall:
+var hall: _Hall:
 	get:
 		return halls.get(player.zone) if player else null
 ## Die auf diesem Rechner gesteuerte Figur (null, bis sie gespawnt ist).
-var player: Player
-var shop_ui: ShopUI
+var player: _Player
+var shop_ui: _ShopUI
 ## Bau-Modus der eigenen Figur (Bänder, Saugrohre, Mülleimer im Saal).
-var build_tool: BuildTool
-var creator: CharacterCreator
+var build_tool: _BuildTool
+var creator: _CharacterCreator
 ## Beim Spielstart den Charakter-Editor öffnen (Tests schalten das ab).
 var open_creator_on_start := DisplayServer.get_name() != "headless"
-var hud: Hud
-var pause_menu: PauseMenu
+var hud: _Hud
+var pause_menu: _PauseMenu
 var players_root: Node3D
 var _player_spawner: MultiplayerSpawner
 var _spawned_count := 0
@@ -75,16 +91,16 @@ func _ready() -> void:
 	_player_spawner.spawn_path = _player_spawner.get_path_to(players_root)
 	_player_spawner.spawn_function = _create_player
 
-	hud = Hud.new()
+	hud = _Hud.new()
 	add_child(hud)
-	pause_menu = PauseMenu.new()
+	pause_menu = _PauseMenu.new()
 	pause_menu.leave_action = _back_to_menu
 	add_child(pause_menu)
 	pause_menu.closed.connect(func(): if player: player.input_enabled = true)
-	shop_ui = ShopUI.new()
+	shop_ui = _ShopUI.new()
 	add_child(shop_ui)
 	shop_ui.closed.connect(func(): if player: player.input_enabled = true)
-	creator = CharacterCreator.new()
+	creator = _CharacterCreator.new()
 	add_child(creator)
 	creator.closed.connect(func(): if player: player.input_enabled = true)
 
@@ -124,28 +140,28 @@ func _build_world() -> void:
 	e.glow_intensity = 0.35
 	env.environment = e
 	add_child(env)
-	staff_room = StaffRoom.new()
+	staff_room = _StaffRoom.new()
 	staff_room.name = "StaffRoom"
-	staff_room.position = Locations.zone_origin(Locations.STAFF)
+	staff_room.position = _Locations.zone_origin(_Locations.STAFF)
 	add_child(staff_room)
-	lobby = Lobby.new()
+	lobby = _Lobby.new()
 	lobby.name = "Lobby"
-	lobby.position = Locations.zone_origin(Locations.LOBBY)
+	lobby.position = _Locations.zone_origin(_Locations.LOBBY)
 	add_child(lobby)
-	cellar = Cellar.new()
+	cellar = _Cellar.new()
 	cellar.name = "Cellar"
-	cellar.position = Locations.zone_origin(Locations.CELLAR)
+	cellar.position = _Locations.zone_origin(_Locations.CELLAR)
 	add_child(cellar)
 	_sync_halls()
 
 
 func zone_node(zone: int) -> Node3D:
 	match zone:
-		Locations.STAFF:
+		_Locations.STAFF:
 			return staff_room
-		Locations.LOBBY:
+		_Locations.LOBBY:
 			return lobby
-		Locations.CELLAR:
+		_Locations.CELLAR:
 			return cellar
 	return halls.get(zone)
 
@@ -154,7 +170,7 @@ func zone_node(zone: int) -> Node3D:
 func _sync_halls() -> void:
 	for i in halls.keys():
 		if not GameState.active_halls.has(i):
-			var h: Hall = halls[i]
+			var h: _Hall = halls[i]
 			halls.erase(i)
 			remove_child(h)
 			h.queue_free()
@@ -162,21 +178,21 @@ func _sync_halls() -> void:
 		_load_hall(i)
 
 
-func _load_hall(i: int) -> Hall:
+func _load_hall(i: int) -> _Hall:
 	if halls.has(i):
 		return halls[i]
-	var h := Hall.new()
+	var h := _Hall.new()
 	h.setup(i)
 	h.name = "Hall%d" % i
-	h.position = Locations.zone_origin(i)
+	h.position = _Locations.zone_origin(i)
 	halls[i] = h
 	add_child(h)
 	return h
 
 
 ## Nur auf dem Host: Figur `p` will durch eine Tür nach `target`.
-func travel(p: Player, target: int) -> void:
-	if target != Locations.STAFF and target != Locations.LOBBY and target != Locations.CELLAR and (target < 0 or target >= Locations.HALLS.size()):
+func travel(p: _Player, target: int) -> void:
+	if target != _Locations.STAFF and target != _Locations.LOBBY and target != _Locations.CELLAR and (target < 0 or target >= _Locations.HALLS.size()):
 		return
 	var from := p.zone
 	if target >= 0:
@@ -190,7 +206,7 @@ func travel(p: Player, target: int) -> void:
 	var node := zone_node(target)
 	var pos: Vector3 = node.arrival_point(from) + _spawn_offset(p.color_index) * 0.5
 	var yaw := 0.0
-	if target == Locations.LOBBY:
+	if target == _Locations.LOBBY:
 		yaw = 0.0 if from >= 0 else PI
 	p.teleport.rpc_id(p.get_multiplayer_authority(), pos, yaw)
 
@@ -233,13 +249,13 @@ func _on_finale_changed() -> void:
 	if GameState.finale == GameState.Finale.DONE and not _ending_shown:
 		_ending_shown = true
 		Sfx.play("fanfare")
-		var ending := EndingScreen.new()
+		var ending := _EndingScreen.new()
 		ending.menu_action = _back_to_menu
 		add_child(ending)
 
 
 func _create_player(data: Dictionary) -> Node:
-	var p: Player = PLAYER_SCENE.instantiate()
+	var p: _Player = PLAYER_SCENE.instantiate()
 	p.name = str(data.id)
 	p.display_name = data.name
 	p.color_index = data.color
@@ -259,11 +275,11 @@ func _on_player_entered(node: Node) -> void:
 		_bind_local_player.call_deferred(node)
 
 
-func _bind_local_player(p: Player) -> void:
+func _bind_local_player(p: _Player) -> void:
 	player = p
 	hud.bind_player(p)
 	p.shop_requested.connect(_open_shop)
-	build_tool = BuildTool.new()
+	build_tool = _BuildTool.new()
 	build_tool.name = "BuildTool"
 	build_tool.player = p
 	add_child(build_tool)
@@ -285,7 +301,7 @@ func _open_creator() -> void:
 	creator.open_creator(player)
 
 
-func _open_shop(lines: Array = Upgrades.LINE_ORDER, title := "Kino-Shop") -> void:
+func _open_shop(lines: Array = _Upgrades.LINE_ORDER, title := "Kino-Shop") -> void:
 	player.input_enabled = false
 	shop_ui.open_shop(lines, title)
 
