@@ -1,7 +1,7 @@
 extends Node
 ## Entwickler-Werkzeug: startet das Spiel, wartet kurz und speichert ein Bildschirmfoto.
-##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [shop] [guests=3] [staff] [creator] [stripes] [sweep]
-## Ohne `staff` geht es gleich durch die Tür in den Saal.
+##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [hall=0] [shop] [guests=3] [staff] [lobby] [creator] [stripes] [sweep]
+## Ohne `staff` oder `lobby` geht es gleich in Saal `hall`.
 
 func _ready() -> void:
 	var args := {}
@@ -16,12 +16,13 @@ func _ready() -> void:
 	var player: Player = main.player
 	GameState.levels.tool = int(args.get("tool", "0"))
 	GameState.levels.container = int(args.get("container", "0"))
-	GameState.levels.hall = int(args.get("hall", "0"))
 	GameState.levels.drones = int(args.get("drones", "0"))
 	GameState.add_money(int(args.get("money", "0")))
 	GameState.upgrades_changed.emit()
-	if not args.has("staff"):
-		GameState.request_start_shift()
+	if args.has("lobby"):
+		main.travel(player, Locations.LOBBY)
+	elif not args.has("staff"):
+		main.travel(player, int(args.get("hall", "0")))
 	await get_tree().process_frame
 	player.carried = 3
 	player._update_carry_visual()
@@ -29,7 +30,7 @@ func _ready() -> void:
 	for i in int(args.get("guests", "0")):
 		main.spawn_player(100 + i, ["Lea", "Tom", "Mia", "Ben", "Ida"][i % 5])
 		var guest: Player = main.players_root.get_node(str(100 + i))
-		guest.position = Vector3(-1.5 + i * 1.6, 0.1, 2.8 - i * 0.5)
+		guest.global_position = main.location.player_spawn_point() + Vector3(-1.5 + i * 1.6, 0, 0.8 - i * 0.5)
 		guest.rotation.y = PI + 0.4 * (i - 1)
 		seed(i * 7 + 3)
 		guest.appearance = Appearance.random()

@@ -1,8 +1,7 @@
 class_name Locations
-## Alle Kinos und Säle in Spielreihenfolge = die Level des Spiels.
-## Jeder Saal startet randvoll mit Popcorn. Ist er leer, geht es in den nächsten,
-## größeren Saal, in dem Popcorn mehr Geld bringt. Ist der letzte Saal sauber,
-## ist das Spiel geschafft.
+## Alle Kinos und Säle. Open World: Vom Foyer aus kann man jeden Saal betreten und
+## sich aussuchen, welchen man putzt. Größere Säle bringen mehr Geld pro Popcorn,
+## brauchen aber bessere Ausrüstung. Sind alle Säle sauber, ist das Spiel geschafft.
 
 const CINEMAS := [
 	{"name": "Kino Sternchen", "carpet": Color(0.45, 0.12, 0.22), "wall": Color(0.28, 0.18, 0.35), "seat": Color(0.8, 0.1, 0.15)},
@@ -30,13 +29,26 @@ static func hall_title(index: int) -> String:
 	return "%s – %s" % [CINEMAS[h.cinema].name, h.hall]
 
 
-static func is_last(index: int) -> bool:
-	return index == HALLS.size() - 1
+## Orte in der Open World: Mitarbeiterraum, Foyer und die Säle (Index ≥ 0).
+const STAFF := -2
+const LOBBY := -1
 
 
-## Stufen der Linie "hall" (nicht kaufbar, nur damit Spielstände geprüft werden können).
-static func shop_stages() -> Array:
-	var stages := []
-	for i in HALLS.size():
-		stages.append({"name": hall_title(i), "cost": 0, "desc": ""})
-	return stages
+static func zone_name(zone: int) -> String:
+	match zone:
+		STAFF:
+			return "Mitarbeiterraum"
+		LOBBY:
+			return "Foyer"
+	return hall_title(zone)
+
+
+## Wo ein Ort in der Welt liegt. Die Säle liegen weit auseinander und werden nur
+## geladen, wenn jemand drin ist; Türen bringen einen hin.
+static func zone_origin(zone: int) -> Vector3:
+	match zone:
+		STAFF:
+			return Vector3(0, 0, -80)
+		LOBBY:
+			return Vector3.ZERO
+	return Vector3(300 + zone * 120, 0, 0)

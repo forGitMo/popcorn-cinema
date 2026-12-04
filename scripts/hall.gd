@@ -5,7 +5,8 @@ extends Node3D
 ## Der Saal startet randvoll mit Popcorn: Der Boden ist komplett mit einem
 ## Popcorn-Teppich bedeckt (zum Freifegen, siehe popcorn_carpet.gd), dazu liegen
 ## einzelne Stücke und Häufchen auf Boden, Sitzen und Bühne. Ist alles weg, jubelt
-## das Team kurz und es geht zurück in den Mitarbeiterraum.
+## das Team und der Saal bleibt sauber. Wer rausgeht, kommt ins Foyer; verlassene
+## Säle werden entladen und ihr Stand gemerkt (siehe save_state).
 
 const POPCORN_SCENE := preload("res://scenes/popcorn.tscn")
 const DRONE_SCENE := preload("res://scenes/drone.tscn")
@@ -18,8 +19,6 @@ const AISLE_WIDTH := 1.8
 ## Clients brauchen einen Moment, um einen neuen Saal aufzubauen, bevor der Host
 ## Popcorn hineinschickt.
 const START_DELAY := 1.0
-## So lange wird gejubelt, bevor der nächste Saal kommt.
-const CLEAR_CELEBRATION := 3.0
 ## Wie oft der Host den Restzähler an alle schickt.
 const PROGRESS_INTERVAL := 0.15
 
@@ -89,13 +88,51 @@ func _ready() -> void:
 			get_tree().create_timer(START_DELAY).timeout.connect(_start)
 
 
-## Nur auf dem Host: Saal mit Popcorn füllen, Drohnen starten.
+## Nur auf dem Host: Saal mit Popcorn füllen (oder den gespeicherten Stand
+## wiederherstellen), Drohnen starten.
 func _start() -> void:
 	if not is_inside_tree():
 		return
 	_started = true
-	fill_with_popcorn()
+	var state: Dictionary = GameState.hall_states.get(location_index, {})
+	if GameState.is_hall_clean(location_index):
+		carpet.clear_all()
+		carpet.broadcast_state()
+		_filled = true
+		_clearing = true
+	elif not state.is_empty():
+		restore_state(state)
+	else:
+		fill_with_popcorn()
 	_sync_drones()
+
+
+## Nur auf dem Host: Stand zum Speichern, bevor der Saal entladen wird.
+func save_state() -> Dictionary:
+	var loose := []
+	for p in popcorn_root.get_children():
+		if not p.collected:
+			loose.append([snappedf(p.position.x, 0.01), snappedf(p.position.y, 0.01), snappedf(p.position.z, 0.01)])
+	return {
+		"carpet": Marshalls.raw_to_base64(carpet.cells.compress(FileAccess.COMPRESSION_ZSTD)),
+		"carpet_size": carpet.cells.size(),
+		"loose": loose,
+		"loose_total": loose_popcorn,
+	}
+
+
+func restore_state(state: Dictionary) -> void:
+	var data := Marshalls.base64_to_raw(str(state.get("carpet", "")))
+	if data.size() > 0:
+		carpet.load_cells(data.decompress(int(state.get("carpet_size", 0)), FileAccess.COMPRESSION_ZSTD))
+	loose_popcorn = int(state.get("loose_total", loose_popcorn))
+	total_popcorn = loose_popcorn + carpet_popcorn
+	for e in state.get("loose", []):
+		if e is Array and e.size() == 3:
+			add_popcorn(Vector3(float(e[0]), float(e[1]), float(e[2])), Vector3.ZERO, true)
+	carpet.broadcast_state()
+	_filled = true
+	GameState.set_hall_progress(location_index, popcorn_count(), total_popcorn)
 
 
 func _build_popcorn_root() -> void:
@@ -127,18 +164,18 @@ func _process(delta: float) -> void:
 	var remaining := popcorn_count()
 	if remaining == 0 and _filled and not _anyone_carrying():
 		_clearing = true
-		GameState.set_hall_progress(0, total_popcorn, true)
-		get_tree().create_timer(CLEAR_CELEBRATION).timeout.connect(GameState.advance_hall)
+		GameState.set_hall_progress(location_index, 0, total_popcorn)
+		GameState.mark_hall_clean(location_index)
 	elif _progress_timer >= PROGRESS_INTERVAL:
 		_progress_timer = 0.0
-		GameState.set_hall_progress(remaining, total_popcorn, false)
+		GameState.set_hall_progress(location_index, remaining, total_popcorn)
 
 
 ## Der Saal gilt erst als sauber, wenn auch niemand mehr Popcorn in der Hand hat
 ## (es muss in den Mülleimer).
 func _anyone_carrying() -> bool:
 	for p in get_tree().get_nodes_in_group("player"):
-		if p.carried > 0:
+		if p.carried > 0 and p.zone == location_index:
 			return true
 	for d in get_tree().get_nodes_in_group("drone"):
 		if d.carried > 0:
@@ -194,8 +231,14 @@ func _sync_drones() -> void:
 		drones_root.add_child(drone)
 
 
+## Mitte hinten im Saal (Welt-Koordinaten).
 func player_spawn_point() -> Vector3:
-	return Vector3(0, 0.1, depth / 2.0 - 2.5)
+	return to_global(Vector3(0, 0.1, depth / 2.0 - 2.5))
+
+
+## Ankunft (Welt-Koordinaten): vor dem Ausgang.
+func arrival_point(_from_zone: int) -> Vector3:
+	return $Exit.arrival_point()
 
 
 ## Nur auf dem Host: den ganzen Saal mit Popcorn bedecken – Boden, Sitze, Bühne.
@@ -227,7 +270,7 @@ func fill_with_popcorn() -> void:
 	_filled = true
 	loose_popcorn = placed
 	total_popcorn = loose_popcorn + carpet_popcorn
-	GameState.set_hall_progress(popcorn_count(), total_popcorn, false)
+	GameState.set_hall_progress(location_index, popcorn_count(), total_popcorn)
 
 
 ## Höhe der Oberfläche an einer Stelle (Boden, Sitzfläche, Bühne) oder -1, wenn dort
@@ -273,16 +316,16 @@ func _build_room() -> void:
 	Toon.solid_box(self, Vector3(width, wall_height, 0.3), wall, Vector3(0, y, hd))
 	Toon.solid_box(self, Vector3(0.3, wall_height, depth), wall, Vector3(-hw, y, 0))
 	Toon.solid_box(self, Vector3(0.3, wall_height, depth), wall, Vector3(hw, y, 0))
-	# Bühne vor der Leinwand und Ausgangstür hinten.
+	# Bühne vor der Leinwand und Ausgang ins Foyer hinten.
 	Toon.solid_box(self, Vector3(width - 2.0, 0.5, 2.0), Color(0.35, 0.22, 0.15), Vector3(0, 0.25, -hd + 1.15))
-	Toon.box(self, Vector3(2.0, 2.6, 0.1), Color(0.55, 0.35, 0.2), Vector3(hw - 2.5, 1.3, hd - 0.2))
-	var exit_sign := Label3D.new()
-	exit_sign.text = "AUSGANG"
-	exit_sign.modulate = Color(0.3, 1.0, 0.4)
-	exit_sign.font_size = 64
-	exit_sign.position = Vector3(hw - 2.5, 2.9, hd - 0.2)
-	exit_sign.rotation.y = PI
-	add_child(exit_sign)
+	var exit := ZoneDoor.new()
+	exit.name = "Exit"
+	exit.home_zone = location_index
+	exit.target_zone = Locations.LOBBY
+	exit.title = "AUSGANG"
+	exit.position = Vector3(hw - 2.5, 0, hd - 0.2)
+	add_child(exit)
+	_blocked.append(Rect2(hw - 3.6, hd - 2.2, 2.2, 2.2))
 
 
 func _build_screen() -> void:
@@ -334,6 +377,7 @@ func _build_trash_cans() -> void:
 		var trash := TrashCan.new()
 		# Feste Namen, damit RPCs auf allen Rechnern denselben Knoten treffen.
 		trash.name = "Trash%d" % (i + 1)
+		trash.hall_index = location_index
 		add_child(trash)
 		_blocked.append(Rect2(pos.x - 0.7, pos.z - 0.7, 1.4, 1.4))
 		trash.position = pos
@@ -349,18 +393,6 @@ func _build_shop() -> void:
 
 
 func _build_lights() -> void:
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.05, 0.03, 0.08)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.55, 0.45, 0.6)
-	e.ambient_light_energy = 0.9
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.glow_enabled = true
-	e.glow_intensity = 0.4
-	env.environment = e
-	add_child(env)
 	var nx := maxi(2, roundi(width / 9.0))
 	var nz := maxi(2, roundi(depth / 11.0))
 	for ix in nx:

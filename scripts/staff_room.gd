@@ -1,7 +1,7 @@
 class_name StaffRoom
 extends Node3D
-## Mitarbeiterraum: Hier startet jedes Spiel, und hierhin geht es nach jedem
-## sauberen Saal. Garderobe (Charakter anpassen), Shop und die Tür zum nächsten Saal.
+## Mitarbeiterraum: Hier startet jedes Spiel. Garderobe (Charakter anpassen), Shop
+## und die Tür ins Foyer, von wo aus man in alle Säle kommt.
 
 const WIDTH := 14.0
 const DEPTH := 12.0
@@ -17,8 +17,16 @@ func _ready() -> void:
 	_build_lights()
 
 
+## Mitte des Raums (Welt-Koordinaten).
 func player_spawn_point() -> Vector3:
-	return Vector3(0, 0.1, 2.5)
+	return to_global(Vector3(0, 0.1, 2.5))
+
+
+## Ankunft (Welt-Koordinaten): beim Spielstart in der Mitte, sonst vor der Tür.
+func arrival_point(from_zone: int) -> Vector3:
+	if from_zone == Locations.LOBBY:
+		return $Door.arrival_point()
+	return player_spawn_point()
 
 
 func _build_room() -> void:
@@ -76,7 +84,7 @@ func _build_furniture() -> void:
 	# Pinnwand mit Dienstplan.
 	Toon.box(self, Vector3(2.4, 1.4, 0.05), Color(0.7, 0.5, 0.3), Vector3(hw - 0.2, 1.8, 3.6)).rotation.y = PI / 2.0
 	var plan := Label3D.new()
-	plan.text = "DIENSTPLAN\n%s\nSäle geschafft: %d / %d" % [Locations.hall_title(GameState.levels.hall), GameState.levels.hall, Locations.HALLS.size()]
+	plan.text = "DIENSTPLAN\nAlle Säle putzen!\nSauber: %d / %d" % [GameState.halls_clean.size(), Locations.HALLS.size()]
 	plan.font_size = 28
 	plan.modulate = Color(0.1, 0.1, 0.1)
 	plan.position = Vector3(hw - 0.24, 1.8, 3.6)
@@ -90,8 +98,11 @@ func _build_furniture() -> void:
 func _build_stations() -> void:
 	var hw := WIDTH / 2.0
 	var hd := DEPTH / 2.0
-	var door := ShiftDoor.new()
-	door.name = "ShiftDoor"
+	var door := ZoneDoor.new()
+	door.name = "Door"
+	door.home_zone = Locations.STAFF
+	door.target_zone = Locations.LOBBY
+	door.title = "ZUM FOYER"
 	door.position = Vector3(0, 0, -hd + 0.2)
 	door.rotation.y = PI
 	add_child(door)
@@ -108,18 +119,6 @@ func _build_stations() -> void:
 
 
 func _build_lights() -> void:
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.1, 0.1, 0.12)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.75, 0.75, 0.8)
-	e.ambient_light_energy = 1.0
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.glow_enabled = true
-	e.glow_intensity = 0.3
-	env.environment = e
-	add_child(env)
 	for x in [-4.0, 0.0, 4.0]:
 		for z in [-3.0, 3.0]:
 			var light := OmniLight3D.new()

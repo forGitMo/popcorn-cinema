@@ -4,6 +4,9 @@ extends StaticBody3D
 ## Spieler können außerdem ihre Hand direkt davor ausleeren (Taste E).
 
 const HEIGHT := 1.0
+
+## Aus welchem Saal das Popcorn kommt (bestimmt den Preis). Setzt der Saal.
+var hall_index := 0
 const RADIUS := 0.45
 
 
@@ -74,7 +77,7 @@ func deposit(count: int) -> void:
 
 
 func _pay(count: int) -> void:
-	var amount := GameState.popcorn_disposed(count)
+	var amount := GameState.popcorn_disposed(count, hall_index)
 	_show_pay.rpc(amount)
 
 

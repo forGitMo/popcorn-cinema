@@ -143,6 +143,25 @@ func nearest_full(from: Vector2) -> Vector2:
 	return best
 
 
+## Alles leer (sauberer Saal).
+func clear_all() -> void:
+	cells.fill(0)
+	remaining_count = 0
+	_dirty = true
+
+
+## Gespeicherten Stand übernehmen (gleiches Raster).
+func load_cells(data: PackedByteArray) -> void:
+	if data.size() != cells.size():
+		return
+	cells = data
+	remaining_count = 0
+	for v in cells:
+		if v != 0:
+			remaining_count += 1
+	_dirty = true
+
+
 func _apply(cleared: PackedInt32Array) -> void:
 	var sum := Vector2.ZERO
 	for i in cleared:
@@ -160,6 +179,12 @@ func _cleared_remote(cleared: PackedInt32Array) -> void:
 	_apply(cleared)
 
 
+## Nur auf dem Host: aktuellen Stand an alle schicken (nach dem Wiederherstellen).
+func broadcast_state() -> void:
+	if multiplayer.multiplayer_peer and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		_state.rpc(cells.compress(FileAccess.COMPRESSION_ZSTD), cells.size())
+
+
 ## Gast mit frisch gebautem Saal fragt nach dem aktuellen Stand.
 func request_state() -> void:
 	_request_state.rpc_id(1)
@@ -173,15 +198,7 @@ func _request_state() -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _state(data: PackedByteArray, length: int) -> void:
-	var fresh := data.decompress(length, FileAccess.COMPRESSION_ZSTD)
-	if fresh.size() != cells.size():
-		return
-	cells = fresh
-	remaining_count = 0
-	for v in cells:
-		if v != 0:
-			remaining_count += 1
-	_dirty = true
+	load_cells(data.decompress(length, FileAccess.COMPRESSION_ZSTD))
 
 
 # --- Krümel, die beim Fegen hochfliegen ---------------------------------------

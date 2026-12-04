@@ -3,8 +3,8 @@ extends CharacterBody3D
 ## Spielfigur in der Ich-Perspektive (First Person). Die eigene Figur sieht man nur
 ## als Hand und Werkzeug im Bild, Mitspieler sieht man komplett.
 ## Linksklick halten: Popcorn in der Nähe aufheben. Rechtsklick (halten): werfen.
-## E: am Mülleimer ausleeren, am Shop einkaufen, im Mitarbeiterraum an der
-## Garderobe das Aussehen ändern oder durch die Tür die Schicht starten.
+## E: am Mülleimer ausleeren, am Shop einkaufen, an der Garderobe das Aussehen
+## ändern oder durch eine Tür gehen (Foyer, Säle, Mitarbeiterraum).
 ## Werkzeug und Behälter kommen aus den Upgrades (GameState).
 ##
 ## Koop: Der Knoten heißt wie die Peer-ID seines Spielers. Dieser Spieler steuert
@@ -35,6 +35,9 @@ const SERVER_REACH_SLACK := 1.5
 
 var color_index := 0
 var display_name := "Spieler"
+## Wo die Figur gerade ist (Locations.STAFF, Locations.LOBBY oder Saal-Index).
+## Setzt der Host, wenn jemand durch eine Tür geht.
+var zone := Locations.STAFF
 ## Aussehen (siehe Appearance), vom Host gesetzt und an alle synchronisiert.
 var appearance := {}:
 	set(value):
@@ -159,6 +162,9 @@ func _build_sync() -> void:
 	state.add_property(NodePath(".:carried"))
 	state.property_set_spawn(NodePath(".:carried"), false)
 	state.property_set_replication_mode(NodePath(".:carried"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	state.add_property(NodePath(".:zone"))
+	state.property_set_spawn(NodePath(".:zone"), true)
+	state.property_set_replication_mode(NodePath(".:zone"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	state.add_property(NodePath(".:sweeping"))
 	state.property_set_spawn(NodePath(".:sweeping"), false)
 	state.property_set_replication_mode(NodePath(".:sweeping"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -540,9 +546,34 @@ func interact() -> void:
 		shop_requested.emit()
 	elif _near is Wardrobe:
 		wardrobe_requested.emit()
-	elif _near is ShiftDoor:
-		Sfx.play("move")
-		GameState.request_start_shift()
+	elif _near is ZoneDoor:
+		travel(_near.target_zone)
+
+
+## Durch eine Tür gehen: Der Host lädt den Ort und teleportiert die Figur hin.
+func travel(target_zone: int) -> void:
+	Sfx.play("move")
+	_server_travel.rpc_id(1, target_zone)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_travel(target_zone: int) -> void:
+	if not _sender_is_owner():
+		return
+	var game := get_tree().get_first_node_in_group("game")
+	if game:
+		game.travel(self, target_zone)
+
+
+## Vom Host: Figur an einen anderen Ort setzen (nur der Besitzer bewegt sie).
+@rpc("any_peer", "call_local", "reliable")
+func teleport(pos: Vector3, yaw: float) -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	global_position = pos
+	rotation.y = yaw
+	velocity = Vector3.ZERO
+	_last_pos = pos
 
 
 ## Fängt an, alles Getragene in den Mülleimer zu leeren, wenn man nah genug dran
@@ -609,8 +640,12 @@ func _sender_is_owner() -> bool:
 	return sender == get_multiplayer_authority()
 
 
+## Der Saal, in dem die Figur gerade ist (null im Foyer und Mitarbeiterraum).
 func _hall() -> Hall:
-	return get_tree().get_first_node_in_group("hall") as Hall
+	for h in get_tree().get_nodes_in_group("hall"):
+		if h.location_index == zone:
+			return h
+	return null
 
 
 func _aim_direction(from: Vector3) -> Vector3:
@@ -645,8 +680,8 @@ func _update_near() -> void:
 			hint = "E: Shop öffnen"
 		elif _near is Wardrobe:
 			hint = "E: Charakter anpassen"
-		elif _near is ShiftDoor:
-			hint = "E: Schicht starten – %s" % Locations.hall_title(GameState.levels.hall)
+		elif _near is ZoneDoor:
+			hint = _near.hint()
 		interact_hint_changed.emit(hint)
 
 

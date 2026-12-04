@@ -107,7 +107,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _refresh() -> void:
-	_money_label.text = "Geld: %d $  ·  Popcorn bringt %d $" % [GameState.money, GameState.popcorn_value()]
+	_money_label.text = "Geld: %d $" % GameState.money
 	for line in Upgrades.LINE_ORDER:
 		var row: Dictionary = _rows[line]
 		var cur := GameState.current(line)

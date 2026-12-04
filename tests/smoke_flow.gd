@@ -42,10 +42,13 @@ func _run() -> void:
 		main.creator.cycle("hat", 1)
 		main.creator.close_creator()
 	await _frames(10)
-	GameState.request_start_shift()
-	await _until(func(): return main.hall != null and main.hall.popcorn_count() > 100, 10.0)
-	_check(main.hall != null and main.hall.popcorn_count() > 100, "Durch die Tür in den vollen Saal")
 	var player: Player = main.player
+	player.travel(Locations.LOBBY)
+	await _until(func(): return main.location is Lobby, 5.0)
+	_check(main.location is Lobby, "Durch die Tür ins Foyer")
+	player.travel(0)
+	await _until(func(): return main.hall != null and main.hall.popcorn_count() > 100, 10.0)
+	_check(main.hall != null and main.hall.popcorn_count() > 100, "Vom Foyer in den vollen Saal")
 	var target: Popcorn = get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y < 0.3)[0]
 	player.global_position = target.global_position + Vector3(0, 0.1, 0.6)
 	await _physics_frames(5)
