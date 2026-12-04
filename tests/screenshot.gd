@@ -1,6 +1,6 @@
 extends Node
 ## Entwickler-Werkzeug: startet das Spiel, wartet kurz und speichert ein Bildschirmfoto.
-##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [hall=0] [shop] [guests=3] [staff] [lobby] [cellar] [factory=3] [stock=80] [creator] [stripes] [sweep]
+##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [hall=0] [shop] [guests=3] [staff] [lobby] [cellar] [factory=3] [stock=80] [machines] [build] [creator] [stripes] [sweep]
 ## Ohne `staff` oder `lobby` geht es gleich in Saal `hall`.
 
 func _ready() -> void:
@@ -47,6 +47,18 @@ func _ready() -> void:
 	await get_tree().process_frame
 	player.global_position = main.location.player_spawn_point() + Vector3(float(args.get("x", "-2.5")), 0, float(args.get("z", "-2.0")))
 	player.rotation.y = deg_to_rad(float(args.get("yaw", "25")))
+	if args.has("machines") and main.hall:
+		# Eine kleine Anlage vor der Kamera: Saugrohr → Bänder → Mülleimer.
+		var m: HallMachines = main.hall.machines
+		GameState.add_money(5000)
+		var base := HallMachines.cell_at(main.hall.to_local(player.global_position)) + Vector2i(-2, -4)
+		m.request_build(HallMachines.Kind.SUCKER, base, 1)
+		for k in 4:
+			m.request_build(HallMachines.Kind.BELT, base + Vector2i(1 + k, 0), 1)
+		m.request_build(HallMachines.Kind.BELT, base + Vector2i(5, 0), 0)
+		m.request_build(HallMachines.Kind.BIN, base + Vector2i(5, -1), 0)
+	if args.has("build"):
+		main.build_tool.set_active(true)
 	if args.has("ending"):
 		GameState.total_popcorn = 7700
 		GameState.play_time = 2.0 * 3600 + 17 * 60

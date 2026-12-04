@@ -42,11 +42,11 @@ func _host() -> void:
 	_check(main.halls.has(0) and GameState.active_halls == [0], "Saal des Gasts ist beim Host geladen")
 	_check(main.location is StaffRoom and main.hall == null, "Host bleibt im Mitarbeiterraum")
 	await _seconds(0.5)
-	GameState.add_money(30)
+	GameState.add_money(60)
 	# Warten, bis der Gast eingekauft und Popcorn abgegeben hat.
-	await _until(func(): return GameState.levels.container == 1 and GameState.money >= 1, 20.0)
+	await _until(func(): return GameState.levels.container == 1 and GameState.total_popcorn >= 1, 20.0)
 	_check(GameState.levels.container == 1, "Kauf des Gasts kam beim Host an")
-	_check(GameState.money >= 1, "Popcorn des Gasts brachte Geld")
+	_check(GameState.total_popcorn >= 1, "Popcorn des Gasts brachte Geld")
 	# Saal 1 komplett leeren (Abkürzung), sobald der Gast nichts mehr trägt.
 	await _seconds(1.0)
 	var hall: Hall = main.halls[0]
@@ -62,6 +62,8 @@ func _host() -> void:
 	# Der Gast geht weiter in Saal 2.
 	await _until(func(): return main.halls.has(1), 15.0)
 	_check(main.halls.has(1), "Gast wechselt in Saal 2, Host lädt ihn")
+	var built: Array = main.halls[0].machines.to_list() if main.halls.has(0) else GameState.hall_states.get(0, {}).get("machines", [])
+	_check(built.size() == 1, "Förderband des Gasts steht beim Host in Saal 1")
 	# Warten, bis der Gast fertig ist und geht.
 	await _until(func(): return main.players_root.get_child_count() == 1, 15.0)
 	_check(main.players_root.get_child_count() == 1, "Figur des Gasts verschwindet nach dem Verlassen")
@@ -131,6 +133,17 @@ func _client() -> void:
 	player.dump_into_trash()
 	await _until(func(): return player.carried == 0, 5.0)
 	_check(player.carried == 0, "Gefegtes Popcorn ausgeleert")
+
+	# Bauen: Gast stellt ein Förderband auf, der Host baut es und schickt es zurück.
+	var machines: HallMachines = main.hall.machines
+	var spot := Vector2i(0, 0)
+	for k in 40:
+		spot = Vector2i(k % 8 - 4, k / 8 + 2)
+		if machines.can_build(spot):
+			break
+	machines.request_build(HallMachines.Kind.BELT, spot, 1)
+	await _until(func(): return machines.cells.has(spot), 5.0)
+	_check(machines.cells.has(spot), "Gast baut ein Förderband (kommt vom Host zurück)")
 
 	await _until(func(): return GameState.is_hall_clean(0), 10.0)
 	_check(GameState.is_hall_clean(0), "Gast sieht „Saal sauber“")
