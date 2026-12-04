@@ -2,6 +2,15 @@ extends Node
 ## Tests für Förderbänder, Saugrohre und gebaute Mülleimer im Saal:
 ##   godot --headless res://tests/test_machines.tscn
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _BuildTool := preload("res://scripts/build_tool.gd")
+const _Hall := preload("res://scripts/hall.gd")
+const _HallMachines := preload("res://scripts/hall_machines.gd")
+const _Locations := preload("res://scripts/locations.gd")
+const _Player := preload("res://scripts/player.gd")
+const _TrashCan := preload("res://scripts/trash_can.gd")
+
 var _failures := 0
 
 
@@ -16,26 +25,26 @@ func _run() -> void:
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await _frames(10)
-	var player: Player = main.player
+	var player: _Player = main.player
 	main.travel(player, 0)
 	await _frames(5)
-	var hall: Hall = main.hall
-	var m: HallMachines = hall.machines
+	var hall: _Hall = main.hall
+	var m: _HallMachines = hall.machines
 	_check(m != null and m.cells.is_empty(), "Saal hat einen leeren Bauplatz")
 
 	# Bau-Modus an und aus.
-	var tool: BuildTool = main.build_tool
+	var tool: _BuildTool = main.build_tool
 	tool.set_active(true)
 	_check(tool.active and player.building, "B schaltet den Bau-Modus an")
 	tool.rotate_dir()
 	_check(tool.dir == 1, "R dreht das Bauteil")
 	tool.dir = 0
-	tool.select(HallMachines.Kind.SUCKER)
+	tool.select(_HallMachines.Kind.SUCKER)
 	_check(tool._panel.text.contains("[ 2: Saugrohr"), "Bau-Leiste zeigt die Auswahl")
 
 	# Eine Strecke suchen: Saugrohr → Band → fester Mülleimer.
-	var trash: TrashCan = hall.get_node("Trash1")
-	var tc := HallMachines.cell_at(hall.to_local(trash.global_position))
+	var trash: _TrashCan = hall.get_node("Trash1")
+	var tc := _HallMachines.cell_at(hall.to_local(trash.global_position))
 	var found := false
 	var belt := Vector2i.ZERO
 	var sucker := Vector2i.ZERO
@@ -44,7 +53,7 @@ func _run() -> void:
 		for dz in range(-2, 3):
 			for dd in 4:
 				var b := tc + Vector2i(dx, dz)
-				var s: Vector2i = b - HallMachines.DIRS[dd]
+				var s: Vector2i = b - _HallMachines.DIRS[dd]
 				if not found and m.can_build(b) and m.can_build(s) and m.trash_ahead(b, dd) == trash \
 						and m.trash_ahead(s, dd) == null and Vector2(s).distance_to(Vector2(tc)) > 1.5:
 					found = true
@@ -55,14 +64,14 @@ func _run() -> void:
 
 	# Ohne Geld kein Bau.
 	GameState.money = 0
-	m.request_build(HallMachines.Kind.BELT, belt, d)
+	m.request_build(_HallMachines.Kind.BELT, belt, d)
 	_check(m.cells.is_empty(), "Ohne Geld wird nichts gebaut")
-	GameState.add_money(HallMachines.KINDS[HallMachines.Kind.BELT].cost + HallMachines.KINDS[HallMachines.Kind.SUCKER].cost)
-	m.request_build(HallMachines.Kind.BELT, belt, d)
-	m.request_build(HallMachines.Kind.SUCKER, sucker, d)
+	GameState.add_money(_HallMachines.KINDS[_HallMachines.Kind.BELT].cost + _HallMachines.KINDS[_HallMachines.Kind.SUCKER].cost)
+	m.request_build(_HallMachines.Kind.BELT, belt, d)
+	m.request_build(_HallMachines.Kind.SUCKER, sucker, d)
 	_check(m.cells.size() == 2 and GameState.money == 0, "Band und Saugrohr gebaut, Geld abgezogen")
 	_check(m.get_node_or_null("M_%d_%d" % [belt.x, belt.y]) != null, "Band steht im Saal")
-	m.request_build(HallMachines.Kind.BELT, belt, d)
+	m.request_build(_HallMachines.Kind.BELT, belt, d)
 	_check(m.cells.size() == 2, "Doppelt bauen geht nicht")
 
 	# Saugrohr saugt, Band bringt es in den Mülleimer, das gibt Geld.
@@ -74,7 +83,7 @@ func _run() -> void:
 	_check(m.item_count() > 0 or GameState.money > 0, "Popcorn liegt auf dem Band")
 
 	# Einzelne Stücke in der Nähe werden auch eingesaugt.
-	var piece := hall.add_popcorn(HallMachines.cell_center(sucker) + Vector3(0.8, 0.1, 0), Vector3.ZERO, true)
+	var piece := hall.add_popcorn(_HallMachines.cell_center(sucker) + Vector3(0.8, 0.1, 0), Vector3.ZERO, true)
 	await _until(func(): return piece == null or not is_instance_valid(piece) or piece.collected, 5.0)
 	_check(not is_instance_valid(piece) or piece.collected, "Saugrohr saugt einzelne Stücke ein")
 
@@ -90,9 +99,9 @@ func _run() -> void:
 				belt2 = c
 				bin_cell = c + Vector2i(1, 0)
 				found = true
-	m.request_build(HallMachines.Kind.BIN, bin_cell, 0)
-	m.request_build(HallMachines.Kind.BELT, belt2, 1)
-	var bin: TrashCan = m.get_node_or_null("M_%d_%d" % [bin_cell.x, bin_cell.y])
+	m.request_build(_HallMachines.Kind.BIN, bin_cell, 0)
+	m.request_build(_HallMachines.Kind.BELT, belt2, 1)
+	var bin: _TrashCan = m.get_node_or_null("M_%d_%d" % [bin_cell.x, bin_cell.y])
 	_check(bin != null and bin.is_in_group("trash_can"), "Gebauter Mülleimer ist ein echter Mülleimer")
 	_check(m.trash_ahead(belt2, 1) == bin, "Band zeigt in den gebauten Mülleimer")
 	m.cells[belt2].items = 3
@@ -105,19 +114,19 @@ func _run() -> void:
 	_check(list.size() == 4, "Bauten werden gespeichert (%d)" % list.size())
 	var state: Dictionary = JSON.parse_string(JSON.stringify(hall.save_state()))
 	m.load_list(state.machines)
-	_check(m.cells.size() == 4 and m.cells[belt].kind == HallMachines.Kind.BELT, "Bauten kommen aus dem Spielstand zurück")
+	_check(m.cells.size() == 4 and m.cells[belt].kind == _HallMachines.Kind.BELT, "Bauten kommen aus dem Spielstand zurück")
 
 	# Abreißen gibt die Hälfte zurück; Popcorn darauf fällt zurück in den Saal.
 	money_before = GameState.money
 	m.cells[belt].items = 2
 	var loose_before := hall.loose_count()
 	m.request_remove(belt)
-	_check(not m.cells.has(belt) and GameState.money == money_before + HallMachines.KINDS[HallMachines.Kind.BELT].cost / 2, "Abreißen gibt die Hälfte zurück")
+	_check(not m.cells.has(belt) and GameState.money == money_before + _HallMachines.KINDS[_HallMachines.Kind.BELT].cost / 2, "Abreißen gibt die Hälfte zurück")
 	_check(hall.loose_count() == loose_before + 2, "Popcorn vom abgerissenen Band fällt herunter")
 
 	# Bau-Modus: Sammeln aus, Verlassen des Saals beendet ihn.
 	player.carried = 0
-	main.travel(player, Locations.LOBBY)
+	main.travel(player, _Locations.LOBBY)
 	await _frames(3)
 	_check(not tool.active and not player.building, "Bau-Modus endet beim Verlassen des Saals")
 

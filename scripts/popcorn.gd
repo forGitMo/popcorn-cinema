@@ -4,6 +4,10 @@ extends RigidBody3D
 ## Physik läuft nur auf dem Host; Clients bekommen die Position synchronisiert
 ## (nur wenn sie sich ändert, liegendes Popcorn kostet also keine Bandbreite).
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Layers := preload("res://scripts/layers.gd")
+
 const RADIUS := 0.14
 ## Optische Größe der Popcorn-Form (cartoonig groß).
 const VISUAL_SCALE := 1.35
@@ -19,8 +23,8 @@ var resting := false
 
 func _ready() -> void:
 	add_to_group("popcorn")
-	collision_layer = Layers.POPCORN
-	collision_mask = Layers.WORLD | Layers.POPCORN
+	collision_layer = _Layers.POPCORN
+	collision_mask = _Layers.WORLD | _Layers.POPCORN
 	mass = 0.05
 	continuous_cd = true
 	angular_damp = 2.0

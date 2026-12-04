@@ -5,13 +5,20 @@ extends Node3D
 ## fegt sie den Popcorn-Teppich frei. Läuft nur auf dem Host; Clients sehen die
 ## synchronisierte Position.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Hall := preload("res://scripts/hall.gd")
+const _Popcorn := preload("res://scripts/popcorn.gd")
+const _Toon := preload("res://scripts/toon.gd")
+const _TrashCan := preload("res://scripts/trash_can.gd")
+
 const SPEED := 6.0
 const CAPACITY := 10
 const CRUISE_HEIGHT := 2.2
 const PICK_DISTANCE := 0.8
 
 var carried := 0
-var _target: Popcorn = null
+var _target: _Popcorn = null
 var _carpet_goal := Vector3.INF
 var _carpet_acc := 0.0
 const SWEEP_RADIUS := 0.5
@@ -36,17 +43,17 @@ func _ready() -> void:
 	add_to_group("drone")
 	_visual = Node3D.new()
 	add_child(_visual)
-	var body := Toon.sphere(_visual, 0.3, Color(0.85, 0.88, 0.95))
+	var body := _Toon.sphere(_visual, 0.3, Color(0.85, 0.88, 0.95))
 	body.scale = Vector3(1.0, 0.55, 1.0)
-	Toon.sphere(_visual, 0.1, Color(0.2, 0.8, 1.0), Vector3(0, 0, -0.27))
+	_Toon.sphere(_visual, 0.1, Color(0.2, 0.8, 1.0), Vector3(0, 0, -0.27))
 	for x in [-1, 1]:
 		for z in [-1, 1]:
-			var arm := Toon.box(_visual, Vector3(0.05, 0.05, 0.5), Color(0.3, 0.3, 0.35), Vector3(x * 0.25, 0.05, z * 0.25))
+			var arm := _Toon.box(_visual, Vector3(0.05, 0.05, 0.5), Color(0.3, 0.3, 0.35), Vector3(x * 0.25, 0.05, z * 0.25))
 			arm.rotation.y = PI / 4.0 * x * z
 			var rotor := Node3D.new()
 			rotor.position = Vector3(x * 0.42, 0.12, z * 0.42)
 			_visual.add_child(rotor)
-			Toon.box(rotor, Vector3(0.4, 0.02, 0.06), Color(0.15, 0.15, 0.15))
+			_Toon.box(rotor, Vector3(0.4, 0.02, 0.06), Color(0.15, 0.15, 0.15))
 			_rotors.append(rotor)
 	var label := Label3D.new()
 	label.text = "Drohne"
@@ -130,13 +137,13 @@ func _fly_to(goal: Vector3, delta: float) -> void:
 
 
 ## Der Saal, zu dem die Drohne gehört (sie hängt unter Hall/Drones).
-func _hall() -> Hall:
+func _hall() -> _Hall:
 	var p := get_parent()
-	return p.get_parent() as Hall if p else null
+	return p.get_parent() as _Hall if p else null
 
 
 ## Nächstes Popcorn, das noch keine andere Drohne anfliegt.
-func _find_popcorn() -> Popcorn:
+func _find_popcorn() -> _Popcorn:
 	var taken := {}
 	var hall := _hall()
 	if hall == null:
@@ -144,7 +151,7 @@ func _find_popcorn() -> Popcorn:
 	for d in hall.drones_root.get_children():
 		if d != self and d._target:
 			taken[d._target] = true
-	var best: Popcorn = null
+	var best: _Popcorn = null
 	var best_dist := INF
 	for p in hall.popcorn_root.get_children():
 		if p.collected or taken.has(p):
@@ -156,8 +163,8 @@ func _find_popcorn() -> Popcorn:
 	return best
 
 
-func _nearest_trash() -> TrashCan:
-	var best: TrashCan = null
+func _nearest_trash() -> _TrashCan:
+	var best: _TrashCan = null
 	var best_dist := INF
 	var hall := _hall()
 	for t in get_tree().get_nodes_in_group("trash_can"):

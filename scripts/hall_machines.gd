@@ -9,6 +9,12 @@ extends Node3D
 ##   Mülleimer des Saals). Mit Fabrik geht es von dort weiter in den Keller.
 ## Der Host rechnet alles; Clients bekommen Bauten und Füllstand per RPC.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Hall := preload("res://scripts/hall.gd")
+const _Toon := preload("res://scripts/toon.gd")
+const _TrashCan := preload("res://scripts/trash_can.gd")
+
 enum Kind { BELT, SUCKER, BIN }
 
 const KINDS := {
@@ -31,7 +37,7 @@ const SYNC_INTERVAL := 0.25
 
 ## Zelle (Vector2i) → {kind, dir, items, acc}
 var cells := {}
-var _hall: Hall
+var _hall: _Hall
 var _tick := 0.0
 var _sync_timer := 0.0
 var _items_dirty := false
@@ -189,7 +195,7 @@ func _step(dt: float) -> void:
 
 ## Mülleimer direkt vor der Vorderkante eines Feldes: ein gebauter Mülleimer auf
 ## dem nächsten Feld oder einer der festen Mülleimer des Saals.
-func trash_ahead(cell: Vector2i, dir: int) -> TrashCan:
+func trash_ahead(cell: Vector2i, dir: int) -> _TrashCan:
 	var target: Vector2i = cell + DIRS[dir]
 	if cells.has(target) and cells[target].kind == Kind.BIN:
 		return _visuals.get(target)
@@ -281,7 +287,7 @@ func _multimesh(mesh: Mesh, color: Color) -> MultiMeshInstance3D:
 	mm.mesh = mesh
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = Toon.mat(color)
+	mmi.material_override = _Toon.mat(color)
 	add_child(mmi)
 	return mmi
 
@@ -299,7 +305,7 @@ func _rebuild_visuals() -> void:
 		var m: Dictionary = cells[c]
 		var node: Node3D = make_model(m.kind, m.dir)
 		node.name = "M_%d_%d" % [c.x, c.y]
-		if node is TrashCan:
+		if node is _TrashCan:
 			node.hall_index = _hall.location_index
 		node.position = cell_center(c)
 		add_child(node)
@@ -316,7 +322,7 @@ func _rebuild_visuals() -> void:
 static func make_model(kind: int, dir: int, preview := false) -> Node3D:
 	var node: Node3D
 	if kind == Kind.BIN and not preview:
-		node = TrashCan.new()
+		node = _TrashCan.new()
 	else:
 		node = Node3D.new()
 	node.set_meta("kind", kind)
@@ -329,32 +335,32 @@ static func make_model(kind: int, dir: int, preview := false) -> Node3D:
 				can.top_radius = 0.45
 				can.bottom_radius = 0.37
 				can.height = 1.0
-				Toon.mesh(node, can, Color.WHITE, Vector3(0, 0.5, 0))
+				_Toon.mesh(node, can, Color.WHITE, Vector3(0, 0.5, 0))
 		Kind.BELT:
-			Toon.box(node, Vector3(0.9, 0.1, 0.96), Color(0.2, 0.2, 0.22), Vector3(0, 0.06, 0))
-			Toon.box(node, Vector3(0.06, 0.16, 1.0), Color(1.0, 0.75, 0.15), Vector3(-0.46, 0.08, 0))
-			Toon.box(node, Vector3(0.06, 0.16, 1.0), Color(1.0, 0.75, 0.15), Vector3(0.46, 0.08, 0))
+			_Toon.box(node, Vector3(0.9, 0.1, 0.96), Color(0.2, 0.2, 0.22), Vector3(0, 0.06, 0))
+			_Toon.box(node, Vector3(0.06, 0.16, 1.0), Color(1.0, 0.75, 0.15), Vector3(-0.46, 0.08, 0))
+			_Toon.box(node, Vector3(0.06, 0.16, 1.0), Color(1.0, 0.75, 0.15), Vector3(0.46, 0.08, 0))
 			# Pfeil in Laufrichtung (-Z vor der Drehung).
-			var arrow := Toon.box(node, Vector3(0.12, 0.02, 0.45), Color(0.9, 0.9, 0.9), Vector3(0, 0.12, 0.05))
-			arrow.material_override = Toon.mat(Color(0.95, 0.95, 0.95), 0.6)
-			Toon.box(node, Vector3(0.36, 0.02, 0.1), Color(0.95, 0.95, 0.95), Vector3(0, 0.12, -0.2)).material_override = arrow.material_override
+			var arrow := _Toon.box(node, Vector3(0.12, 0.02, 0.45), Color(0.9, 0.9, 0.9), Vector3(0, 0.12, 0.05))
+			arrow.material_override = _Toon.mat(Color(0.95, 0.95, 0.95), 0.6)
+			_Toon.box(node, Vector3(0.36, 0.02, 0.1), Color(0.95, 0.95, 0.95), Vector3(0, 0.12, -0.2)).material_override = arrow.material_override
 		Kind.SUCKER:
 			var base := CylinderMesh.new()
 			base.top_radius = 0.38
 			base.bottom_radius = 0.42
 			base.height = 0.5
-			Toon.mesh(node, base, Color(0.35, 0.6, 0.95), Vector3(0, 0.25, 0))
+			_Toon.mesh(node, base, Color(0.35, 0.6, 0.95), Vector3(0, 0.25, 0))
 			var pipe := CylinderMesh.new()
 			pipe.top_radius = 0.1
 			pipe.bottom_radius = 0.1
 			pipe.height = 0.6
-			Toon.mesh(node, pipe, Color(0.8, 0.8, 0.85), Vector3(0, 0.8, 0))
+			_Toon.mesh(node, pipe, Color(0.8, 0.8, 0.85), Vector3(0, 0.8, 0))
 			var funnel := CylinderMesh.new()
 			funnel.top_radius = 0.08
 			funnel.bottom_radius = 0.32
 			funnel.height = 0.25
-			Toon.mesh(node, funnel, Color(0.8, 0.8, 0.85), Vector3(0, 1.2, 0)).rotation.x = PI
-			Toon.box(node, Vector3(0.3, 0.25, 0.4), Color(1.0, 0.75, 0.15), Vector3(0, 0.2, -0.45))
+			_Toon.mesh(node, funnel, Color(0.8, 0.8, 0.85), Vector3(0, 1.2, 0)).rotation.x = PI
+			_Toon.box(node, Vector3(0.3, 0.25, 0.4), Color(1.0, 0.75, 0.15), Vector3(0, 0.2, -0.45))
 	return node
 
 

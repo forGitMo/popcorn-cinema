@@ -11,6 +11,19 @@ extends CharacterBody3D
 ## Bewegung und Blickrichtung (MoveSync). Alles, was zählt (aufheben, werfen,
 ## ausleeren), geht als Anfrage an den Host, der prüft und `carried` setzt (StateSync).
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Appearance := preload("res://scripts/appearance.gd")
+const _Hall := preload("res://scripts/hall.gd")
+const _Layers := preload("res://scripts/layers.gd")
+const _Locations := preload("res://scripts/locations.gd")
+const _Popcorn := preload("res://scripts/popcorn.gd")
+const _ShopKiosk := preload("res://scripts/shop_kiosk.gd")
+const _Toon := preload("res://scripts/toon.gd")
+const _TrashCan := preload("res://scripts/trash_can.gd")
+const _Wardrobe := preload("res://scripts/wardrobe.gd")
+const _ZoneDoor := preload("res://scripts/zone_door.gd")
+
 signal carried_changed(count: int, capacity: int)
 ## Text für den Hinweis unten in der Mitte ("" = nichts in der Nähe).
 signal interact_hint_changed(text: String)
@@ -37,11 +50,11 @@ var color_index := 0
 var display_name := "Spieler"
 ## Wo die Figur gerade ist (Locations.STAFF, Locations.LOBBY oder Saal-Index).
 ## Setzt der Host, wenn jemand durch eine Tür geht.
-var zone := Locations.STAFF
+var zone := _Locations.STAFF
 ## Aussehen (siehe Appearance), vom Host gesetzt und an alle synchronisiert.
 var appearance := {}:
 	set(value):
-		appearance = Appearance.sanitize(value, color_index)
+		appearance = _Appearance.sanitize(value, color_index)
 		if is_node_ready():
 			_rebuild_look()
 
@@ -123,10 +136,10 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	add_to_group("player")
-	collision_layer = Layers.PLAYER
-	collision_mask = Layers.WORLD
+	collision_layer = _Layers.PLAYER
+	collision_mask = _Layers.WORLD
 	if appearance.is_empty():
-		appearance = Appearance.default_for(color_index)
+		appearance = _Appearance.default_for(color_index)
 	_build_body()
 	_build_camera()
 	_build_pickup_area()
@@ -188,7 +201,7 @@ func _build_name_tag() -> void:
 	_name_tag.text = display_name
 	_name_tag.font_size = 48
 	_name_tag.outline_size = 12
-	_name_tag.modulate = Appearance.COLORS[appearance.body]
+	_name_tag.modulate = _Appearance.COLORS[appearance.body]
 	_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_name_tag.position.y = 2.3
 	add_child(_name_tag)
@@ -213,9 +226,9 @@ func _rebuild_look() -> void:
 	_body_visual = Node3D.new()
 	_body_visual.name = "Look"
 	_body.add_child(_body_visual)
-	Appearance.build(_body_visual, appearance)
+	_Appearance.build(_body_visual, appearance)
 	if _name_tag:
-		_name_tag.modulate = Appearance.COLORS[appearance.body]
+		_name_tag.modulate = _Appearance.COLORS[appearance.body]
 
 
 ## Charakter-Editor: Kamera schaut die eigene Figur von vorne an.
@@ -229,7 +242,7 @@ func set_preview(on: bool) -> void:
 		# braucht freien Raum vor der Figur.
 		var space := get_world_3d().direct_space_state
 		var from := global_position + Vector3.UP * 1.2
-		var query := PhysicsRayQueryParameters3D.create(from, from - global_basis.z * 3.4, Layers.WORLD)
+		var query := PhysicsRayQueryParameters3D.create(from, from - global_basis.z * 3.4, _Layers.WORLD)
 		query.exclude = [get_rid()]
 		if not space.intersect_ray(query).is_empty():
 			rotate_y(PI)
@@ -281,9 +294,9 @@ func _build_body() -> void:
 	_hand.name = "Hand"
 	_hand.position = Vector3(0.45, 0.95, -0.35)
 	_gear.add_child(_hand)
-	Toon.sphere(_hand, 0.12, Color(1.0, 0.8, 0.65))
+	_Toon.sphere(_hand, 0.12, Color(1.0, 0.8, 0.65))
 	for i in 5:
-		var piece := Toon.sphere(_hand, 0.06, Color(1.0, 0.95, 0.75))
+		var piece := _Toon.sphere(_hand, 0.06, Color(1.0, 0.95, 0.75))
 		piece.position = Vector3(cos(i * 2.4) * 0.08, 0.1 + i * 0.035, sin(i * 2.4) * 0.08)
 		_hand_pile.append(piece)
 
@@ -295,9 +308,9 @@ func _build_tool_visual(level: int) -> void:
 	_gear.add_child(_tool_visual)
 	match level:
 		1: # Besen: Stiel schräg nach vorne, Borsten am Boden.
-			var stick := Toon.box(_tool_visual, Vector3(0.05, 1.3, 0.05), Color(0.6, 0.4, 0.2), Vector3(0.55, 0.6, -0.55))
+			var stick := _Toon.box(_tool_visual, Vector3(0.05, 1.3, 0.05), Color(0.6, 0.4, 0.2), Vector3(0.55, 0.6, -0.55))
 			stick.rotation.x = deg_to_rad(-30)
-			Toon.box(_tool_visual, Vector3(0.6, 0.15, 0.15), Color(0.95, 0.8, 0.3), Vector3(0.55, 0.08, -0.9))
+			_Toon.box(_tool_visual, Vector3(0.6, 0.15, 0.15), Color(0.95, 0.8, 0.3), Vector3(0.55, 0.08, -0.9))
 		2, 3, 4: # Sauger: Kanister neben dem Spieler, Rohr nach vorne. Größer je Stufe.
 			var colors := {2: Color(1.0, 0.55, 0.1), 3: Color(0.2, 0.6, 1.0), 4: Color(0.85, 0.2, 0.9)}
 			var size := 1.0 + (level - 2) * 0.35
@@ -305,10 +318,10 @@ func _build_tool_visual(level: int) -> void:
 			can.top_radius = 0.22 * size
 			can.bottom_radius = 0.25 * size
 			can.height = 0.5 * size
-			Toon.mesh(_tool_visual, can, colors[level], Vector3(0.7, 0.25 * size, 0.2))
-			var tube := Toon.box(_tool_visual, Vector3(0.08, 0.08, 1.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.45, -0.45))
+			_Toon.mesh(_tool_visual, can, colors[level], Vector3(0.7, 0.25 * size, 0.2))
+			var tube := _Toon.box(_tool_visual, Vector3(0.08, 0.08, 1.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.45, -0.45))
 			tube.rotation.x = deg_to_rad(25)
-			Toon.box(_tool_visual, Vector3(0.45, 0.08, 0.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.06, -1.0))
+			_Toon.box(_tool_visual, Vector3(0.45, 0.08, 0.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.06, -1.0))
 
 
 func _build_container_visual(level: int) -> void:
@@ -329,32 +342,32 @@ func _build_container_visual(level: int) -> void:
 			bucket.top_radius = 0.22
 			bucket.bottom_radius = 0.17
 			bucket.height = 0.35
-			Toon.mesh(_container_visual, bucket, Color(0.3, 0.5, 0.9))
+			_Toon.mesh(_container_visual, bucket, Color(0.3, 0.5, 0.9))
 			fill_radius = 0.2
 			fill_y = 0.12
 		2: # Müllsack auf dem Rücken.
 			_container_visual.position = Vector3(0, 0.9, 0.5)
-			Toon.sphere(_container_visual, 0.38, Color(0.15, 0.15, 0.18))
+			_Toon.sphere(_container_visual, 0.38, Color(0.15, 0.15, 0.18))
 		3: # Schubkarre vor dem Bauch.
 			_container_visual.position = Vector3(0, 0.45, -0.9)
-			Toon.box(_container_visual, Vector3(0.7, 0.3, 0.8), Color(0.2, 0.55, 0.3))
+			_Toon.box(_container_visual, Vector3(0.7, 0.3, 0.8), Color(0.2, 0.55, 0.3))
 			var wheel := CylinderMesh.new()
 			wheel.top_radius = 0.15
 			wheel.bottom_radius = 0.15
 			wheel.height = 0.08
-			var w := Toon.mesh(_container_visual, wheel, Color(0.1, 0.1, 0.1), Vector3(0, -0.3, -0.35))
+			var w := _Toon.mesh(_container_visual, wheel, Color(0.1, 0.1, 0.1), Vector3(0, -0.3, -0.35))
 			w.rotation.z = PI / 2.0
 			fill_radius = 0.32
 			fill_y = 0.15
 		_: # Container-Rucksack: riesige gelbe Kiste auf dem Rücken.
 			_container_visual.position = Vector3(0, 1.1, 0.75)
-			Toon.box(_container_visual, Vector3(1.0, 1.3, 0.7), Color(1.0, 0.75, 0.1))
+			_Toon.box(_container_visual, Vector3(1.0, 1.3, 0.7), Color(1.0, 0.75, 0.1))
 			fill_radius = 0.45
 			fill_y = 0.7
 	# Popcorn-Füllung, wird mit der Menge größer.
 	_container_fill = Node3D.new()
 	_container_visual.add_child(_container_fill)
-	Toon.sphere(_container_fill, fill_radius, Color(1.0, 0.92, 0.65), Vector3(0, fill_y, 0))
+	_Toon.sphere(_container_fill, fill_radius, Color(1.0, 0.92, 0.65), Vector3(0, fill_y, 0))
 
 
 func _build_camera() -> void:
@@ -372,7 +385,7 @@ func _build_camera() -> void:
 func _build_pickup_area() -> void:
 	_pickup_area = Area3D.new()
 	_pickup_area.collision_layer = 0
-	_pickup_area.collision_mask = Layers.POPCORN
+	_pickup_area.collision_mask = _Layers.POPCORN
 	_pickup_area.position = Vector3(0, 0.4, -0.5)
 	var shape := CollisionShape3D.new()
 	_pickup_shape = SphereShape3D.new()
@@ -438,11 +451,11 @@ func _physics_process(delta: float) -> void:
 func try_grab() -> bool:
 	if _grab_cooldown > 0.0 or carried >= hand_capacity:
 		return false
-	var best: Popcorn = null
+	var best: _Popcorn = null
 	var best_dist := INF
 	var look := -camera.global_basis.z
 	for body in _pickup_area.get_overlapping_bodies():
-		if body is Popcorn and not body.collected:
+		if body is _Popcorn and not body.collected:
 			# Nah und dort, wo man hinschaut, gewinnt.
 			var to_p: Vector3 = body.global_position - camera.global_position
 			var d := to_p.length() * (1.6 - look.dot(to_p.normalized()))
@@ -462,7 +475,7 @@ func _server_grab(popcorn_name: String) -> void:
 	if not _sender_is_owner() or carried >= hand_capacity:
 		return
 	var hall := _hall()
-	var popcorn := hall.popcorn_root.get_node_or_null(popcorn_name) as Popcorn if hall else null
+	var popcorn := hall.popcorn_root.get_node_or_null(popcorn_name) as _Popcorn if hall else null
 	if popcorn == null or popcorn.collected:
 		return
 	if popcorn.global_position.distance_to(_pickup_area.global_position) > _pickup_shape.radius + SERVER_REACH_SLACK:
@@ -542,13 +555,13 @@ func _server_throw(start: Vector3, velocity_in: Vector3) -> void:
 
 ## E: Mülleimer → ausleeren, Shop → Shop öffnen.
 func interact() -> void:
-	if _near is TrashCan:
+	if _near is _TrashCan:
 		dump_into_trash()
-	elif _near is ShopKiosk:
+	elif _near is _ShopKiosk:
 		shop_requested.emit(_near.lines, _near.shop_title)
-	elif _near is Wardrobe:
+	elif _near is _Wardrobe:
 		wardrobe_requested.emit()
-	elif _near is ZoneDoor:
+	elif _near is _ZoneDoor:
 		travel(_near.target_zone)
 
 
@@ -581,7 +594,7 @@ func teleport(pos: Vector3, yaw: float) -> void:
 ## Fängt an, alles Getragene in den Mülleimer zu leeren, wenn man nah genug dran
 ## steht. Wie schnell das geht, bestimmt das Upgrade „Ausleeren“.
 func dump_into_trash() -> bool:
-	if carried <= 0 or dumping or not (_near is TrashCan):
+	if carried <= 0 or dumping or not (_near is _TrashCan):
 		return false
 	_server_dump.rpc_id(1)
 	return true
@@ -622,7 +635,7 @@ func _server_dump_tick(delta: float) -> void:
 		dumping = false
 
 
-func _nearby_trash() -> TrashCan:
+func _nearby_trash() -> _TrashCan:
 	for trash in get_tree().get_nodes_in_group("trash_can"):
 		var flat: Vector3 = trash.global_position - global_position
 		flat.y = 0
@@ -643,7 +656,7 @@ func _sender_is_owner() -> bool:
 
 
 ## Der Saal, in dem die Figur gerade ist (null im Foyer und Mitarbeiterraum).
-func _hall() -> Hall:
+func _hall() -> _Hall:
 	for h in get_tree().get_nodes_in_group("hall"):
 		if h.location_index == zone:
 			return h
@@ -654,7 +667,7 @@ func _aim_direction(from: Vector3) -> Vector3:
 	var ray_from := camera.global_position
 	var ray_dir := -camera.global_basis.z
 	var target := ray_from + ray_dir * 60.0
-	var query := PhysicsRayQueryParameters3D.create(ray_from, target, Layers.WORLD)
+	var query := PhysicsRayQueryParameters3D.create(ray_from, target, _Layers.WORLD)
 	query.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
@@ -676,13 +689,13 @@ func _update_near() -> void:
 	if nearest != _near:
 		_near = nearest
 		var hint := ""
-		if _near is TrashCan:
+		if _near is _TrashCan:
 			hint = "E: ausleeren"
-		elif _near is ShopKiosk:
+		elif _near is _ShopKiosk:
 			hint = "E: %s öffnen" % _near.shop_title
-		elif _near is Wardrobe:
+		elif _near is _Wardrobe:
 			hint = "E: Charakter anpassen"
-		elif _near is ZoneDoor:
+		elif _near is _ZoneDoor:
 			hint = _near.hint()
 		interact_hint_changed.emit(hint)
 

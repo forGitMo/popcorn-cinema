@@ -2,10 +2,14 @@ class_name PauseMenu
 extends CanvasLayer
 ## Esc-Menü im Spiel. Das Spiel läuft weiter (Koop!), nur die eigene Figur steht still.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _SettingsPanel := preload("res://scripts/settings_panel.gd")
+
 signal closed
 
 var leave_action: Callable
-var _settings: SettingsPanel
+var _settings: _SettingsPanel
 
 
 func _ready() -> void:
@@ -38,7 +42,7 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
 	box.add_child(title)
 	box.add_child(_button("Weiter (Esc)", close_menu))
-	_settings = SettingsPanel.new()
+	_settings = _SettingsPanel.new()
 	box.add_child(_settings)
 	box.add_child(_button("Zurück zum Menü", func(): if leave_action.is_valid(): leave_action.call()))
 

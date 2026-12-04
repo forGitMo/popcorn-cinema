@@ -4,6 +4,14 @@ extends Node
 ## gestartet von tests/check_start.sh. Spielstand und Einstellungen werden vorher
 ## gesichert und danach wiederhergestellt.
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Lobby := preload("res://scripts/lobby.gd")
+const _Locations := preload("res://scripts/locations.gd")
+const _Player := preload("res://scripts/player.gd")
+const _Popcorn := preload("res://scripts/popcorn.gd")
+const _StaffRoom := preload("res://scripts/staff_room.gd")
+
 const BACKUP := ["user://savegame.json", "user://settings.cfg"]
 
 var _failures := 0
@@ -36,20 +44,20 @@ func _run() -> void:
 	await _until(func(): return get_tree().current_scene != null and get_tree().current_scene.has_method("_open_creator") and get_tree().current_scene.player != null, 10.0)
 	var main = get_tree().current_scene
 	_check(main.has_method("_open_creator"), "Spiel startet")
-	_check(main.location is StaffRoom, "Im Mitarbeiterraum")
+	_check(main.location is _StaffRoom, "Im Mitarbeiterraum")
 	if main.creator.visible:
 		_check(true, "Charakter-Editor ist offen")
 		main.creator.cycle("hat", 1)
 		main.creator.close_creator()
 	await _frames(10)
-	var player: Player = main.player
-	player.travel(Locations.LOBBY)
-	await _until(func(): return main.location is Lobby, 5.0)
-	_check(main.location is Lobby, "Durch die Tür ins Foyer")
+	var player: _Player = main.player
+	player.travel(_Locations.LOBBY)
+	await _until(func(): return main.location is _Lobby, 5.0)
+	_check(main.location is _Lobby, "Durch die Tür ins Foyer")
 	player.travel(0)
 	await _until(func(): return main.hall != null and main.hall.popcorn_count() > 100, 10.0)
 	_check(main.hall != null and main.hall.popcorn_count() > 100, "Vom Foyer in den vollen Saal")
-	var target: Popcorn = get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y < 0.3)[0]
+	var target: _Popcorn = get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y < 0.3)[0]
 	player.global_position = target.global_position + Vector3(0, 0.1, 0.6)
 	await _physics_frames(5)
 	_check(player.try_grab(), "Aufsammeln klappt")

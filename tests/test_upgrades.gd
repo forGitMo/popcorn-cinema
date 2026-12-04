@@ -2,6 +2,14 @@ extends Node
 ## Tests für Upgrades und Shop:
 ##   godot --headless res://tests/test_upgrades.tscn
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Hall := preload("res://scripts/hall.gd")
+const _Player := preload("res://scripts/player.gd")
+const _ShopKiosk := preload("res://scripts/shop_kiosk.gd")
+const _TrashCan := preload("res://scripts/trash_can.gd")
+const _Upgrades := preload("res://scripts/upgrades.gd")
+
 var _failures := 0
 
 
@@ -17,10 +25,10 @@ func _run() -> void:
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await _frames(10)
-	var player: Player = main.player
+	var player: _Player = main.player
 	main.travel(player, 0)
 	await _frames(5)
-	var hall: Hall = main.hall
+	var hall: _Hall = main.hall
 
 	_check(player.hand_capacity == 5, "Start: Hände fassen 5")
 	_check(not GameState.buy("container"), "Ohne Geld kein Eimer")
@@ -38,7 +46,7 @@ func _run() -> void:
 	_check(not GameState.buy("hall"), "Säle kann man nicht kaufen")
 
 	# Schneller ausleeren.
-	var trash: TrashCan = get_tree().get_nodes_in_group("trash_can")[0]
+	var trash: _TrashCan = get_tree().get_nodes_in_group("trash_can")[0]
 	player.global_position = trash.global_position + Vector3(1.0, 0.1, 0)
 	await _physics_frames(3)
 	player.carried = 20
@@ -47,9 +55,9 @@ func _run() -> void:
 	await _until(func(): return player.carried == 0, 5.0)
 	var slow_ms := Time.get_ticks_msec() - t0
 	_check(player.carried == 0 and slow_ms > 1500, "Ohne Upgrade dauert der Eimer (%d ms)" % slow_ms)
-	GameState.add_money(Upgrades.DUMPERS[1].cost)
+	GameState.add_money(_Upgrades.DUMPERS[1].cost)
 	_check(GameState.buy("dump"), "Schnellkipper gekauft")
-	_check(player.dump_rate > Upgrades.DUMPERS[0].rate, "Ausleeren ist schneller")
+	_check(player.dump_rate > _Upgrades.DUMPERS[0].rate, "Ausleeren ist schneller")
 	player.carried = 20
 	t0 = Time.get_ticks_msec()
 	player.dump_into_trash()
@@ -63,7 +71,7 @@ func _run() -> void:
 		pass
 	_check(GameState.next_upgrade("tool").is_empty(), "Werkzeug ausgereizt")
 	_check(not GameState.buy("tool"), "Über Maximum kann man nicht kaufen")
-	_check(player.hand_capacity == Upgrades.CONTAINERS[-1].capacity, "Größter Behälter gilt")
+	_check(player.hand_capacity == _Upgrades.CONTAINERS[-1].capacity, "Größter Behälter gilt")
 	player.carried = 500
 	player.dump_into_trash()
 	await _physics_frames(2)
@@ -72,7 +80,7 @@ func _run() -> void:
 	# Shop an der Theke öffnen.
 	var opened := [false]
 	player.shop_requested.connect(func(_lines, _title): opened[0] = true)
-	var shop: ShopKiosk = main.hall.get_node("Shop")
+	var shop: _ShopKiosk = main.hall.get_node("Shop")
 	player.global_position = shop.global_position + Vector3(0, 0.1, -1.6)
 	await _physics_frames(3)
 	player.interact()

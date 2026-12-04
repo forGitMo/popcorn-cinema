@@ -8,6 +8,17 @@ extends Node3D
 ## das Team und der Saal bleibt sauber. Wer rausgeht, kommt ins Foyer; verlassene
 ## Säle werden entladen und ihr Stand gemerkt (siehe save_state).
 
+# Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
+# (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
+const _Drone := preload("res://scripts/drone.gd")
+const _HallMachines := preload("res://scripts/hall_machines.gd")
+const _Locations := preload("res://scripts/locations.gd")
+const _Popcorn := preload("res://scripts/popcorn.gd")
+const _ShopKiosk := preload("res://scripts/shop_kiosk.gd")
+const _Toon := preload("res://scripts/toon.gd")
+const _TrashCan := preload("res://scripts/trash_can.gd")
+const _ZoneDoor := preload("res://scripts/zone_door.gd")
+
 const POPCORN_SCENE := preload("res://scenes/popcorn.tscn")
 const DRONE_SCENE := preload("res://scenes/drone.tscn")
 const CarpetScript := preload("res://scripts/popcorn_carpet.gd")
@@ -45,7 +56,7 @@ var _progress_timer := 0.0
 var popcorn_root: Node3D
 var drones_root: Node3D
 ## Selbst gebaute Bänder, Saugrohre und Mülleimer (siehe hall_machines.gd).
-var machines: HallMachines
+var machines: _HallMachines
 var _screen_mat: StandardMaterial3D
 ## Sperrflächen (Rect2 in x/z), auf denen kein Popcorn liegen soll.
 var _blocked: Array[Rect2] = []
@@ -54,7 +65,7 @@ var _blocked: Array[Rect2] = []
 ## Vor add_child aufrufen.
 func setup(index: int) -> void:
 	location_index = index
-	var h: Dictionary = Locations.HALLS[index]
+	var h: Dictionary = _Locations.HALLS[index]
 	width = h.width
 	depth = h.depth
 	rows = h.rows
@@ -64,7 +75,7 @@ func setup(index: int) -> void:
 	carpet_popcorn = h.popcorn
 	loose_popcorn = h.popcorn / 2
 	total_popcorn = carpet_popcorn + loose_popcorn
-	colors = Locations.CINEMAS[h.cinema]
+	colors = _Locations.CINEMAS[h.cinema]
 
 
 func _ready() -> void:
@@ -80,7 +91,7 @@ func _ready() -> void:
 	_build_lights()
 	_build_popcorn_root()
 	_build_drones_root()
-	machines = HallMachines.new()
+	machines = _HallMachines.new()
 	machines.name = "Machines"
 	add_child(machines)
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
@@ -232,7 +243,7 @@ func _on_upgrades_changed() -> void:
 func _sync_drones() -> void:
 	var wanted: int = GameState.current("drones").count
 	while drones_root.get_child_count() < wanted:
-		var drone: Drone = DRONE_SCENE.instantiate()
+		var drone: _Drone = DRONE_SCENE.instantiate()
 		var i := drones_root.get_child_count()
 		drone.name = "Drone%d" % (i + 1)
 		drone.position = Vector3(-3.0 + i * 1.2, 3.0, depth / 2.0 - 4.0)
@@ -273,7 +284,7 @@ func fill_with_popcorn() -> void:
 			if hy < 0.0:
 				continue
 			# Häufchen stapeln sich leicht.
-			add_popcorn(Vector3(hx, hy + Popcorn.RADIUS + (0.08 * (i % 3) if i > 0 else 0.0), hz), Vector3.ZERO, true)
+			add_popcorn(Vector3(hx, hy + _Popcorn.RADIUS + (0.08 * (i % 3) if i > 0 else 0.0), hz), Vector3.ZERO, true)
 			placed += 1
 	_filled = true
 	loose_popcorn = placed
@@ -302,8 +313,8 @@ func _surface_height(x: float, z: float) -> float:
 
 
 ## Nur auf dem Host: Popcorn an einer Stelle (im Saal-Koordinatensystem) erzeugen.
-func add_popcorn(pos: Vector3, velocity := Vector3.ZERO, resting := false) -> Popcorn:
-	var popcorn: Popcorn = POPCORN_SCENE.instantiate()
+func add_popcorn(pos: Vector3, velocity := Vector3.ZERO, resting := false) -> _Popcorn:
+	var popcorn: _Popcorn = POPCORN_SCENE.instantiate()
 	_popcorn_counter += 1
 	popcorn.name = "P%d" % _popcorn_counter
 	popcorn.position = pos
@@ -316,20 +327,20 @@ func add_popcorn(pos: Vector3, velocity := Vector3.ZERO, resting := false) -> Po
 func _build_room() -> void:
 	var carpet_color: Color = colors.carpet
 	var wall: Color = colors.wall
-	Toon.solid_box(self, Vector3(width, 0.2, depth), carpet_color, Vector3(0, -0.1, 0))
+	_Toon.solid_box(self, Vector3(width, 0.2, depth), carpet_color, Vector3(0, -0.1, 0))
 	var hw := width / 2.0
 	var hd := depth / 2.0
 	var y := wall_height / 2.0
-	Toon.solid_box(self, Vector3(width, wall_height, 0.3), wall, Vector3(0, y, -hd))
-	Toon.solid_box(self, Vector3(width, wall_height, 0.3), wall, Vector3(0, y, hd))
-	Toon.solid_box(self, Vector3(0.3, wall_height, depth), wall, Vector3(-hw, y, 0))
-	Toon.solid_box(self, Vector3(0.3, wall_height, depth), wall, Vector3(hw, y, 0))
+	_Toon.solid_box(self, Vector3(width, wall_height, 0.3), wall, Vector3(0, y, -hd))
+	_Toon.solid_box(self, Vector3(width, wall_height, 0.3), wall, Vector3(0, y, hd))
+	_Toon.solid_box(self, Vector3(0.3, wall_height, depth), wall, Vector3(-hw, y, 0))
+	_Toon.solid_box(self, Vector3(0.3, wall_height, depth), wall, Vector3(hw, y, 0))
 	# Bühne vor der Leinwand und Ausgang ins Foyer hinten.
-	Toon.solid_box(self, Vector3(width - 2.0, 0.5, 2.0), Color(0.35, 0.22, 0.15), Vector3(0, 0.25, -hd + 1.15))
-	var exit := ZoneDoor.new()
+	_Toon.solid_box(self, Vector3(width - 2.0, 0.5, 2.0), Color(0.35, 0.22, 0.15), Vector3(0, 0.25, -hd + 1.15))
+	var exit := _ZoneDoor.new()
 	exit.name = "Exit"
 	exit.home_zone = location_index
-	exit.target_zone = Locations.LOBBY
+	exit.target_zone = _Locations.LOBBY
 	exit.title = "AUSGANG"
 	exit.position = Vector3(hw - 2.5, 0, hd - 0.2)
 	add_child(exit)
@@ -342,7 +353,7 @@ func _build_screen() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(width - 4.0, (width - 4.0) * 0.42)
 	screen.mesh = quad
-	_screen_mat = Toon.mat(Color(0.25, 0.3, 0.4), 0.6)
+	_screen_mat = _Toon.mat(Color(0.25, 0.3, 0.4), 0.6)
 	screen.material_override = _screen_mat
 	screen.position = Vector3(0, wall_height * 0.55, -hd + 0.2)
 	add_child(screen)
@@ -360,12 +371,12 @@ func _build_seats() -> void:
 		for side in [-1, 1]:
 			var center_x: float = side * (AISLE_WIDTH / 2.0 + side_width / 2.0)
 			# Eine Kollision pro Reihenhälfte reicht.
-			var block := Toon.solid_box(self, Vector3(side_width, 0.45, 0.55), seat_color.darkened(0.3), Vector3(center_x, 0.225, z))
-			Toon.solid_box(self, Vector3(side_width, 0.75, 0.15), seat_color.darkened(0.2), Vector3(center_x, 0.6, z + 0.32))
+			var block := _Toon.solid_box(self, Vector3(side_width, 0.45, 0.55), seat_color.darkened(0.3), Vector3(center_x, 0.225, z))
+			_Toon.solid_box(self, Vector3(side_width, 0.75, 0.15), seat_color.darkened(0.2), Vector3(center_x, 0.6, z + 0.32))
 			for s in seats_per_side:
 				var x := center_x - side_width / 2.0 + SEAT_WIDTH * (s + 0.5)
-				Toon.box(block, Vector3(SEAT_WIDTH - 0.1, 0.15, 0.5), seat_color, Vector3(x - center_x, 0.28, 0))
-				Toon.box(block, Vector3(0.08, 0.3, 0.55), Color(0.2, 0.12, 0.12), Vector3(x - center_x - SEAT_WIDTH / 2.0, 0.3, 0))
+				_Toon.box(block, Vector3(SEAT_WIDTH - 0.1, 0.15, 0.5), seat_color, Vector3(x - center_x, 0.28, 0))
+				_Toon.box(block, Vector3(0.08, 0.3, 0.55), Color(0.2, 0.12, 0.12), Vector3(x - center_x - SEAT_WIDTH / 2.0, 0.3, 0))
 
 
 func _build_trash_cans() -> void:
@@ -382,7 +393,7 @@ func _build_trash_cans() -> void:
 	var positions := candidates.slice(0, count)
 	for i in positions.size():
 		var pos: Vector3 = positions[i]
-		var trash := TrashCan.new()
+		var trash := _TrashCan.new()
 		# Feste Namen, damit RPCs auf allen Rechnern denselben Knoten treffen.
 		trash.name = "Trash%d" % (i + 1)
 		trash.hall_index = location_index
@@ -392,7 +403,7 @@ func _build_trash_cans() -> void:
 
 
 func _build_shop() -> void:
-	var shop := ShopKiosk.new()
+	var shop := _ShopKiosk.new()
 	shop.name = "Shop"
 	add_child(shop)
 	_blocked.append(Rect2(-width / 2.0 + 2.5 - 1.4, depth / 2.0 - 1.0 - 0.7, 2.8, 1.4))
