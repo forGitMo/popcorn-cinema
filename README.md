@@ -74,7 +74,15 @@ Automatische Tests laufen ohne Fenster:
 GODOT=/pfad/zu/godot ./run_tests.sh
 ```
 
-Auf GitHub laufen die Tests automatisch bei jedem Push und Pull Request.
+Vor jedem Update zusätzlich die Startprüfung (Import wie im Editor, echter Start mit
+Fenster, Durchlauf Menü → Mitarbeiterraum → Saal; jede Fehlermeldung oder Warnung von
+Godot lässt sie fehlschlagen). Unter Windows geht das in der Git Bash:
+
+```
+GODOT=/pfad/zu/godot ./tests/check_start.sh
+```
+
+Auf GitHub laufen Tests und Startprüfung automatisch bei jedem Push und Pull Request.
 
 ## Ordnerstruktur
 
