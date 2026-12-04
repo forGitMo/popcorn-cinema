@@ -172,21 +172,97 @@ static func make_model(kind: int, dir: int, ghost := false) -> Node3D:
 				_Toon.box(body, Vector3(0.2, 0.06, 0.02), Color(0.4, 1.0, 0.5), Vector3(0.3, 1.18, 0.02))
 			# Pfeil am Boden: wohin weitergereicht bzw. woher angenommen wird.
 			_Toon.box(body, Vector3(0.12, 0.01, 0.3), Color(1, 1, 1, 0.9), Vector3(0, 0.01, -0.62))
-	if not ghost:
+	if not ghost and kind != Kind.BELT:
 		var top: float = KINDS[kind].height
-		if kind != Kind.BELT:
-			var sign_label := Label3D.new()
-			sign_label.name = "Status"
-			sign_label.text = KINDS[kind].name
-			sign_label.font_size = 36
-			sign_label.pixel_size = 0.0028
-			sign_label.outline_size = 10
-			# Nur aus der Nähe lesbar, sonst wird es in großen Hallen unübersichtlich.
-			sign_label.visibility_range_end = 6.5
-			sign_label.visibility_range_end_margin = 1.0
-			sign_label.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			sign_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			sign_label.no_depth_test = false
-			sign_label.position = Vector3(0, top + 0.35, 0)
-			root.add_child(sign_label)
+		var sign_label := Label3D.new()
+		sign_label.name = "Status"
+		sign_label.text = KINDS[kind].name
+		sign_label.font = _ui_font()
+		sign_label.font_size = 30
+		sign_label.pixel_size = 0.002
+		sign_label.outline_size = 9
+		sign_label.outline_modulate = Color(0.03, 0.05, 0.1, 0.9)
+		sign_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign_label.position = Vector3(0, top + 0.42, 0)
+		# Nur aus der Nähe, sonst wird es in großen Hallen unübersichtlich.
+		# Ganz nah zeigt das HUD unten dasselbe, dann stört das Schild nur.
+		sign_label.visibility_range_begin = 1.9
+		sign_label.visibility_range_begin_margin = 0.5
+		sign_label.visibility_range_end = 6.5
+		sign_label.visibility_range_end_margin = 1.0
+		sign_label.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		root.add_child(sign_label)
+		if is_machine(kind):
+			var bar := MeshInstance3D.new()
+			bar.name = "Bar"
+			var quad := QuadMesh.new()
+			quad.size = Vector2(0.5, 0.06)
+			bar.mesh = quad
+			bar.material_override = _bar_material()
+			bar.position = Vector3(0, top + 0.2, 0)
+			bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bar.visibility_range_end = 9.0
+			bar.visible = false
+			root.add_child(bar)
+		if kind in [Kind.WASHER, Kind.DRYER, Kind.PRESS, Kind.FOLDER]:
+			root.add_child(_make_fx(kind, top))
 	return root
+
+
+static var _bar_mat: ShaderMaterial
+static var _font: FontVariation
+
+
+static func _bar_material() -> ShaderMaterial:
+	if _bar_mat == null:
+		_bar_mat = ShaderMaterial.new()
+		_bar_mat.shader = preload("res://scripts/bar.gdshader")
+	return _bar_mat
+
+
+static func _ui_font() -> Font:
+	if _font == null:
+		_font = FontVariation.new()
+		_font.base_font = ThemeDB.fallback_font
+		_font.variation_embolden = 0.7
+	return _font
+
+
+## Seifenblasen (Waschmaschine), warme Luft (Trockner) oder Dampf (Presse, Faltmaschine).
+static func _make_fx(kind: int, top: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Fx"
+	p.emitting = false
+	p.amount = 10
+	p.lifetime = 1.4
+	p.position = Vector3(0, top, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.3, 0.05, 0.3)
+	p.direction = Vector3.UP
+	p.spread = 20.0
+	p.gravity = Vector3(0, 0.6, 0)
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 0.6
+	var ball := SphereMesh.new()
+	ball.radius = 0.05
+	ball.height = 0.1
+	ball.radial_segments = 8
+	ball.rings = 4
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	ball.material = m
+	p.mesh = ball
+	var col := Color(0.8, 0.92, 1.0, 0.7)
+	if kind == Kind.DRYER:
+		col = Color(1.0, 0.85, 0.6, 0.5)
+	elif kind != Kind.WASHER:
+		col = Color(1, 1, 1, 0.45)
+		p.scale_amount_min = 1.5
+		p.scale_amount_max = 2.5
+	var ramp := Gradient.new()
+	ramp.set_color(0, col)
+	ramp.set_color(1, Color(col.r, col.g, col.b, 0.0))
+	p.color_ramp = ramp
+	return p

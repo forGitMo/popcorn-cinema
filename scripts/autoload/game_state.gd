@@ -282,6 +282,8 @@ func _setup_input() -> void:
 	_add_key("interact", KEY_E)
 	_add_key("build", KEY_B)
 	_add_key("rotate", KEY_R)
+	_add_key("drop", KEY_Q)
+	_add_key("help", KEY_H)
 	_add_mouse("work", MOUSE_BUTTON_LEFT)
 	_add_mouse("take", MOUSE_BUTTON_RIGHT)
 

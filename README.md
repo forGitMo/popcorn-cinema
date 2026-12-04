@@ -44,9 +44,11 @@ Team. Details zur Technik und zum späteren Steam-Anschluss: [docs/multiplayer.m
 | WASD | laufen |
 | Maus | umsehen |
 | Leertaste | springen |
-| E | Wäsche in die Station unter dem Fadenkreuz legen (oder herausnehmen), an der Ausgabe abgeben, im Büro Upgrades kaufen, an der Garderobe den Charakter ändern |
-| Rechtsklick | Wäsche herausnehmen (Annahme, Band, fertige Stationen) |
+| E | Station unter dem Fadenkreuz benutzen: Fertiges herausnehmen **und** Neues hineinlegen in einem Zug (klappt auch mit vollen Händen), an der Ausgabe abgeben, im Büro Upgrades kaufen, an der Garderobe den Charakter ändern |
+| Q | Ein Stück zurücklegen (z. B. schmutzige Wäsche zurück in die Annahme) |
+| Rechtsklick | Nur herausnehmen (Annahme, Band, fertige Stationen) |
 | Linksklick halten | Handarbeit: schrubben (Waschbecken), bügeln (Bügelbrett), falten (Falttisch) |
+| H | Steuerungs-Übersicht ein/aus |
 | B | Bau-Modus an/aus. 1–9, 0 oder Mausrad: Bauteil wählen, R: drehen, Linksklick: bauen, Rechtsklick: abreißen (halber Preis zurück) |
 | Esc | Pausenmenü: Einstellungen (Maus, Lautstärke, Vollbild) und zurück ins Menü |
 
@@ -80,6 +82,7 @@ Der Spielstand wird automatisch gespeichert.
 ![Start im Waschsalon](docs/img/waschsalon.png)
 ![Kleine Anlage mit Maschinen und Bändern](docs/img/anlage.png)
 ![Bau-Modus](docs/img/bau-modus.png)
+![Büro mit Upgrades](docs/img/buero.png)
 ![Abschluss-Video](docs/img/abschluss-video.png)
 
 ## Release

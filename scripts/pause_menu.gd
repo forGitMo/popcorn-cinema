@@ -4,6 +4,7 @@ extends CanvasLayer
 # Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
 # (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
 const _SettingsPanel := preload("res://scripts/settings_panel.gd")
+const UI := preload("res://scripts/ui_style.gd")
 
 signal closed
 
@@ -15,30 +16,22 @@ func _ready() -> void:
 	layer = 15
 	visible = false
 	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.55)
+	bg.color = Color(0.01, 0.03, 0.08, 0.6)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.theme = UI.theme()
 	add_child(center)
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.18, 0.1, 0.22)
-	style.border_color = Color(1.0, 0.8, 0.2)
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(28)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", UI.panel(Color(0.07, 0.11, 0.19, 0.97), 22, UI.BORDER, 2, 28))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 640
+	box.custom_minimum_size.x = 560
 	box.add_theme_constant_override("separation", 16)
 	panel.add_child(box)
-	var title := Label.new()
-	title.text = "Pause"
+	var title := UI.label("Pause", 44, UI.TEXT, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 48)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
 	box.add_child(title)
 	box.add_child(_button("Weiter (Esc)", close_menu))
 	_settings = _SettingsPanel.new()

@@ -2,7 +2,7 @@ extends Node
 ## Entwickler-Werkzeug: startet das Spiel, wartet kurz und speichert ein Bildschirmfoto.
 ##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [demo] [korb=1] [carry=3]
 ##     [x=0] [z=0] [yaw=0] [pitch=-0.3] [shop] [build] [creator] [guests=3] [size=2]
-##     [cutscene=12] [ending] [wait=2]
+##     [cutscene=12] [ending] [wait=2] [sinkdone] [dirty]
 
 # Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
 # (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
@@ -42,6 +42,10 @@ func _ready() -> void:
 	for i in int(args.get("carry", "0")):
 		carry.append(_Laundry.code(i % 4, i % 5))
 	player.carried = carry
+	if args.has("sinkdone"):
+		f.buildings[Vector2i(-1, 0)].items = [[_Laundry.code(1, _Laundry.State.WASHED), 1.0]]
+	if args.has("dirty"):
+		player.carried = PackedInt32Array([_Laundry.code(0, 0), _Laundry.code(1, 0)])
 	for i in int(args.get("guests", "0")):
 		main.spawn_player(100 + i, ["Lea", "Tom", "Mia", "Ben", "Ida"][i % 5])
 		var guest: _Player = main.players_root.get_node(str(100 + i))

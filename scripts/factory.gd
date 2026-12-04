@@ -60,6 +60,7 @@ func _ready() -> void:
 	_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mm)
 	multiplayer.peer_connected.connect(_on_peer_connected)
+	sold.connect(_coin_burst)
 
 
 # --- Raster ------------------------------------------------------------------
@@ -349,7 +350,8 @@ func accepts(cell: Vector2i, code: int, from: Vector2i = NO_CELL) -> bool:
 				return false
 			return b.items.size() < _Machines.KINDS[Kind.BELT].slots and (b.items.is_empty() or b.items.back()[1] >= BELT_GAP)
 		Kind.INTAKE:
-			return false
+			# Nur von Hand (Q): schmutzige Wäsche zurücklegen, wenn man sich vergriffen hat.
+			return from == NO_CELL and _Laundry.state_of(code) == _Laundry.State.DIRTY and b.items.size() < _Machines.KINDS[Kind.INTAKE].slots
 		Kind.OUTPUT:
 			return _Laundry.state_of(code) > _Laundry.State.DIRTY
 	var info: Dictionary = _Machines.KINDS[b.kind]
@@ -368,7 +370,7 @@ func _insert(cell: Vector2i, code: int) -> void:
 	if b.kind == Kind.OUTPUT:
 		_sell(cell, code)
 	else:
-		b.items.append([code, 0.0])
+		b.items.append([code, 1.0 if b.kind == Kind.INTAKE else 0.0])
 
 
 func _sell(cell: Vector2i, code: int) -> void:
@@ -383,11 +385,68 @@ func _sold_remote(cell: Vector2i, amount: int) -> void:
 	sold.emit(cell, amount)
 
 
-# --- Handarbeit (Host, vom Spieler aufgerufen) -----------------------------------
+# --- Spieler-Aktionen (Host, vom Spieler aufgerufen) ------------------------------
 
-## Legt das erste passende Stück aus `carried` hinein. Gibt den Index zurück oder -1.
-func player_put(cell: Vector2i, carried: PackedInt32Array) -> int:
-	for i in carried.size():
+## E an Feld `cell` mit den Stücken `carried`. Gibt die neue Hand zurück.
+## - Ausgabe: alles Verkaufbare abgeben.
+## - Annahme: schmutzige Wäsche nehmen, so viel Platz ist.
+## - Band: ein passendes Stück drauflegen, sonst herunternehmen.
+## - Station: Fertiges herausnehmen UND Neues hineinlegen in einem Zug. Das klappt auch
+##   mit vollen Händen (tauschen); was nicht mehr in die Hände passt, bleibt drin.
+func player_use(cell: Vector2i, carried: PackedInt32Array, capacity: int) -> PackedInt32Array:
+	var items := carried.duplicate()
+	if not buildings.has(cell):
+		return items
+	var b: Dictionary = buildings[cell]
+	match b.kind:
+		Kind.OUTPUT:
+			for i in range(items.size() - 1, -1, -1):
+				if accepts(cell, items[i]):
+					_sell(cell, items[i])
+					items.remove_at(i)
+			return items
+		Kind.INTAKE:
+			for code in player_take(cell, capacity - items.size()):
+				items.append(code)
+			return items
+		Kind.BELT:
+			for i in items.size():
+				if accepts(cell, items[i]):
+					_insert(cell, items[i])
+					items.remove_at(i)
+					return items
+			for code in player_take(cell, capacity - items.size()):
+				items.append(code)
+			return items
+	# Station: erst Fertiges heraus (macht Platz), dann hineinlegen, was passt.
+	var done := []
+	var i := 0
+	while i < b.items.size():
+		if b.items[i][1] >= 1.0:
+			done.append(b.items[i][0])
+			b.items.remove_at(i)
+		else:
+			i += 1
+	var k := 0
+	while k < items.size():
+		if accepts(cell, items[k]):
+			_insert(cell, items[k])
+			items.remove_at(k)
+		else:
+			k += 1
+	var room := capacity - items.size()
+	for j in done.size():
+		if j < room:
+			items.append(done[j])
+		else:
+			b.items.append([done[j], 1.0])
+	return items
+
+
+## Q: das zuletzt aufgenommene passende Stück zurücklegen (auch zurück in die Annahme).
+## Gibt den Index des abgelegten Stücks zurück oder -1.
+func player_drop(cell: Vector2i, carried: PackedInt32Array) -> int:
+	for i in range(carried.size() - 1, -1, -1):
 		if accepts(cell, carried[i]):
 			_insert(cell, carried[i])
 			return i
@@ -481,37 +540,53 @@ func _process(delta: float) -> void:
 	_status_timer -= delta
 	var refresh := _status_timer <= 0.0
 	if refresh:
-		_status_timer = 0.2
+		_status_timer = 0.15
 	var pf := power_factor()
 	for c in _models:
 		var b: Dictionary = buildings.get(c, {})
 		if b.is_empty():
 			continue
 		var model: Node3D = _models[c]
-		var working := _is_working(b)
 		var info: Dictionary = _Machines.KINDS[b.kind]
-		var running: bool = working and (info.power <= 0.0 or pf > 0.0) and not info.manual
+		var working := _is_working(b)
+		var running: bool = working and not info.manual and info.input >= 0 and (info.power <= 0.0 or pf > 0.0)
 		var drum := model.get_node_or_null("Body/Drum")
 		if drum and running:
 			drum.rotate_object_local(Vector3.BACK, delta * 8.0 * maxf(pf, 0.2))
 		var lid := model.get_node_or_null("Body/Lid") as Node3D
 		if lid:
 			lid.position.y = (1.12 if b.kind == Kind.PRESS else 1.05) + (sin(_time * 8.0) * 0.08 if running else 0.0)
+		var fx := model.get_node_or_null("Fx") as CPUParticles3D
+		if fx and fx.emitting != running:
+			fx.emitting = running
+		# Kleiner Hüpfer, wenn etwas hinein- oder herauskommt.
+		var count: int = b.items.size()
+		if model.get_meta("count", count) != count and b.kind != Kind.BELT:
+			var body := model.get_node("Body") as Node3D
+			body.scale = Vector3(1.08, 0.92, 1.08)
+			model.create_tween().tween_property(body, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		model.set_meta("count", count)
 		if refresh:
 			_update_status(model, b, info, pf)
 
 
 func _update_status(model: Node3D, b: Dictionary, info: Dictionary, pf: float) -> void:
 	var label := model.get_node_or_null("Status") as Label3D
+	var bar := model.get_node_or_null("Bar") as GeometryInstance3D
 	if label == null:
 		return
-	var text: String = info.name
-	var color := Color.WHITE
+	var state := ""
+	var color := Color(0.85, 0.9, 1.0)
+	var progress := -1.0
+	var fill := Color(0.38, 0.78, 1.0)
 	if b.kind == Kind.INTAKE:
-		text += "\n%d wartet" % b.items.size()
+		state = "%d wartet" % b.items.size() if b.items.size() == 1 else "%d warten" % b.items.size()
+		if b.items.size() >= info.slots:
+			state = "voll – bitte abholen!"
+			color = Color(1.0, 0.75, 0.3)
 	elif b.kind == Kind.OUTPUT:
-		pass
-	elif not b.items.is_empty():
+		state = "fertige Wäsche hier abgeben"
+	elif info.input >= 0:
 		var done := 0
 		var best := 0.0
 		for it in b.items:
@@ -519,20 +594,72 @@ func _update_status(model: Node3D, b: Dictionary, info: Dictionary, pf: float) -
 				done += 1
 			else:
 				best = maxf(best, it[1])
-		text += "\n%d/%d" % [b.items.size(), info.slots]
-		if done < b.items.size():
-			text += " · %d %%" % int(best * 100.0)
-		if done > 0:
-			text += " · %d fertig" % done
-			color = Color(0.6, 1.0, 0.6)
-		if info.power > 0.0 and pf <= 0.0 and done < b.items.size():
-			text += "\nKein Strom!"
-			color = Color(1.0, 0.45, 0.35)
-		elif info.power > 0.0 and pf < 1.0 and done < b.items.size():
-			text += "\nzu wenig Strom"
-			color = Color(1.0, 0.8, 0.35)
-	label.text = text
+		if b.items.is_empty():
+			state = "leer · nimmt %s" % _Laundry.STATE_NAMES[info.input]
+			color = Color(0.7, 0.76, 0.85)
+		elif done == b.items.size():
+			state = "FERTIG – abholen!"
+			color = Color(0.5, 1.0, 0.55)
+			progress = 1.0
+			fill = Color(0.42, 0.9, 0.5)
+		else:
+			progress = best
+			if info.manual:
+				state = "Linksklick halten: %s" % info.verb
+				fill = Color(1.0, 0.82, 0.3)
+			elif info.power > 0.0 and pf <= 0.0:
+				state = "KEIN STROM"
+				color = Color(1.0, 0.45, 0.4)
+				fill = Color(1.0, 0.45, 0.4)
+			elif info.power > 0.0 and pf < 1.0:
+				state = "zu wenig Strom"
+				color = Color(1.0, 0.75, 0.3)
+				fill = Color(1.0, 0.75, 0.3)
+			else:
+				state = "läuft"
+			if done > 0:
+				state += " · %d fertig" % done
+	label.text = "%s\n%s" % [info.name, state]
 	label.modulate = color
+	if bar:
+		bar.visible = progress >= 0.0
+		bar.set_instance_shader_parameter("progress", maxf(progress, 0.0))
+		bar.set_instance_shader_parameter("fill_color", fill)
+
+
+## Münzen fliegen aus der Ausgabe (auf allen Rechnern).
+func _coin_burst(cell: Vector2i, _amount: int) -> void:
+	if not _models.has(cell):
+		return
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 12
+	p.lifetime = 0.9
+	p.explosiveness = 0.9
+	p.direction = Vector3.UP
+	p.spread = 35.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 4.0
+	p.gravity = Vector3(0, -9.0, 0)
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.2
+	var coin := CylinderMesh.new()
+	coin.top_radius = 0.06
+	coin.bottom_radius = 0.06
+	coin.height = 0.015
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.82, 0.25)
+	m.metallic = 0.6
+	m.roughness = 0.3
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.7, 0.2)
+	m.emission_energy_multiplier = 0.4
+	coin.material = m
+	p.mesh = coin
+	p.position = cell_center(cell) + Vector3(0, 1.1, 0)
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(p.queue_free)
 
 
 func _draw_items() -> void:
@@ -564,46 +691,98 @@ func _draw_items() -> void:
 
 # --- Hinweise für den Spieler -----------------------------------------------------
 
-## Was passiert bei E / Rechtsklick / Linksklick an `cell` mit diesen Stücken in der Hand?
-func describe_use(cell: Vector2i, carried: PackedInt32Array, room: int) -> String:
+## Was passiert hier mit diesen Stücken in der Hand? Für den Hinweis unten in der Mitte:
+## {"title": Name, "status": Zustand, "actions": [[Taste, Text, möglich], …], "warn": Text}
+func describe_use(cell: Vector2i, carried: PackedInt32Array, capacity: int) -> Dictionary:
+	var out := {"title": "", "status": "", "actions": [], "warn": ""}
 	if not buildings.has(cell):
-		return ""
+		return out
 	var b: Dictionary = buildings[cell]
 	var info: Dictionary = _Machines.KINDS[b.kind]
-	var parts := []
-	if b.kind == Kind.OUTPUT:
-		var n := 0
-		var sum := 0
-		for code in carried:
-			if _Laundry.state_of(code) > _Laundry.State.DIRTY:
-				n += 1
-				sum += _Laundry.value(code, GameState.current("kunden").base)
-		if n > 0:
-			parts.append("E: %d Stück abgeben (%d $)" % [n, sum])
-		elif carried.size() > 0:
-			parts.append("Schmutzige Wäsche nimmt hier keiner zurück!")
-		else:
-			parts.append("Ausgabe: Fertige Wäsche hier abgeben")
-		return " · ".join(parts)
+	var room := capacity - carried.size()
+	out.title = info.name
+	var actions: Array = out.actions
+	match b.kind:
+		Kind.OUTPUT:
+			var n := 0
+			var sum := 0
+			for code in carried:
+				if _Laundry.state_of(code) > _Laundry.State.DIRTY:
+					n += 1
+					sum += _Laundry.value(code, GameState.current("kunden").base)
+			out.status = "Kundschaft holt hier fertige Wäsche ab"
+			if n > 0:
+				actions.append(["E", "%d Stück abgeben  +%s $" % [n, _ui_money(sum)], true])
+			elif carried.size() > 0:
+				out.warn = "Schmutzige Wäsche nimmt hier keiner zurück – erst waschen!"
+			else:
+				actions.append(["E", "Wäsche abgeben (Hände sind leer)", false])
+		Kind.INTAKE:
+			out.status = "%d Stück warten" % b.items.size()
+			if b.items.is_empty():
+				out.status = "Gleich kommt Kundschaft …"
+			elif room > 0:
+				actions.append(["E", "%d schmutzige Stücke nehmen" % mini(room, b.items.size()), true])
+			else:
+				out.warn = "Hände voll – erst etwas ablegen"
+			if _has_dirty(carried) and b.items.size() < info.slots:
+				actions.append(["Q", "schmutziges Stück zurücklegen", true])
+		Kind.BELT:
+			out.status = "Richtung %s · %d Stück drauf" % [_Machines.ARROWS[b.dir], b.items.size()]
+			var can_put := false
+			for code in carried:
+				if accepts(cell, code):
+					can_put = true
+					actions.append(["E", "%s drauflegen" % _Laundry.describe(code), true])
+					break
+			if not b.items.is_empty() and not can_put:
+				actions.append(["E", "%d herunternehmen" % mini(room, b.items.size()), room > 0])
+		_:
+			var done := 0
+			var waiting := 0
+			for it in b.items:
+				if it[1] >= 1.0:
+					done += 1
+				else:
+					waiting += 1
+			out.status = "nimmt %s · %d/%d belegt" % [_Laundry.STATE_NAMES[info.input], b.items.size(), info.slots]
+			var put := 0
+			var free: int = info.slots - waiting
+			var put_name := ""
+			for code in carried:
+				if put < free and _Laundry.state_of(code) == info.input:
+					put += 1
+					put_name = _Laundry.KINDS[_Laundry.kind_of(code)].name
+			if put > 0:
+				actions.append(["E", ("%s hineinlegen" % put_name) if put == 1 else ("%d Stück hineinlegen" % put), true])
+			if done > 0:
+				var can_take := mini(done, room + put)
+				if can_take > 0:
+					actions.append(["E" if put == 0 else "+", "%d fertig herausnehmen" % can_take, true])
+				else:
+					out.warn = "Fertig! Aber die Hände sind voll."
+			if info.manual and waiting > 0:
+				actions.append(["Linksklick halten", info.verb, true])
+			if actions.is_empty() and waiting > 0 and not info.manual:
+				actions.append(["E", "arbeitet noch – gleich fertig", false])
+			if actions.is_empty() and carried.size() > 0 and b.items.size() < info.slots:
+				out.warn = "Hier passt nur Wäsche, die %s ist." % _Laundry.STATE_NAMES[info.input]
+			if info.power > 0.0 and GameState.power_capacity() <= 0.0:
+				out.warn = "Kein Strom! Im Büro einen Hausanschluss kaufen."
+	return out
+
+
+static func _has_dirty(carried: PackedInt32Array) -> bool:
 	for code in carried:
-		if accepts(cell, code):
-			parts.append("E: %s hineinlegen" % _Laundry.describe(code))
-			break
-	var takeable := 0
-	for it in b.items:
-		if b.kind == Kind.BELT or b.kind == Kind.INTAKE or it[1] >= 1.0:
-			takeable += 1
-	if takeable > 0:
-		parts.append(("E/Rechtsklick" if parts.is_empty() else "Rechtsklick") + ": %d nehmen%s" % [mini(takeable, room), "" if room > 0 else " (Hände voll)"])
-	if info.get("manual", false) and _is_working(b):
-		parts.append("Linksklick halten: %s" % info.verb)
-	if parts.is_empty():
-		if info.input >= 0:
-			parts.append("%s: nimmt Wäsche (%s)" % [info.name, _Laundry.STATE_NAMES[info.input]])
-		elif b.kind == Kind.INTAKE:
-			parts.append("Annahme: Gleich kommt Kundschaft")
-		else:
-			parts.append(info.name)
-	if info.power > 0.0 and GameState.power_capacity() <= 0.0:
-		parts.append("Kein Strom! Im Büro einen Anschluss kaufen")
-	return " · ".join(parts)
+		if _Laundry.state_of(code) == _Laundry.State.DIRTY:
+			return true
+	return false
+
+
+static func _ui_money(v: int) -> String:
+	var s := str(v)
+	var out := ""
+	while s.length() > 3:
+		out = "." + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return s + out
