@@ -71,7 +71,7 @@ func _ready() -> void:
 	_context_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 	var help := _label(root, 20, Color(1, 1, 1, 0.8))
-	help.text = "WASD laufen · Maus umsehen · Leertaste springen · Linksklick halten: aufsammeln · Rechtsklick: werfen · E: benutzen · Esc: Pause"
+	help.text = "WASD laufen · Maus umsehen · Leertaste springen · Linksklick halten: aufsammeln · Rechtsklick: werfen · E: benutzen · B: bauen (im Saal) · Esc: Pause"
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	help.offset_top = -50
 	help.offset_bottom = -20

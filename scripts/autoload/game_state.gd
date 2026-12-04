@@ -413,6 +413,11 @@ func _setup_input() -> void:
 	_add_key("move_right", KEY_D)
 	_add_key("jump", KEY_SPACE)
 	_add_key("interact", KEY_E)
+	_add_key("build", KEY_B)
+	_add_key("rotate", KEY_R)
+	_add_key("slot_1", KEY_1)
+	_add_key("slot_2", KEY_2)
+	_add_key("slot_3", KEY_3)
 	_add_mouse("grab", MOUSE_BUTTON_LEFT)
 	_add_mouse("throw", MOUSE_BUTTON_RIGHT)
 

@@ -44,6 +44,8 @@ var _progress_timer := 0.0
 ## Alle Popcorn hängen hier drunter; der Spawner repliziert sie an die Clients.
 var popcorn_root: Node3D
 var drones_root: Node3D
+## Selbst gebaute Bänder, Saugrohre und Mülleimer (siehe hall_machines.gd).
+var machines: HallMachines
 var _screen_mat: StandardMaterial3D
 ## Sperrflächen (Rect2 in x/z), auf denen kein Popcorn liegen soll.
 var _blocked: Array[Rect2] = []
@@ -78,6 +80,9 @@ func _ready() -> void:
 	_build_lights()
 	_build_popcorn_root()
 	_build_drones_root()
+	machines = HallMachines.new()
+	machines.name = "Machines"
+	add_child(machines)
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
 	if not multiplayer.is_server():
 		carpet.request_state.call_deferred()
@@ -95,6 +100,8 @@ func _start() -> void:
 		return
 	_started = true
 	var state: Dictionary = GameState.hall_states.get(location_index, {})
+	machines.load_list(state.get("machines", []))
+	machines.broadcast_cells()
 	if GameState.is_hall_clean(location_index):
 		carpet.clear_all()
 		carpet.broadcast_state()
@@ -118,6 +125,7 @@ func save_state() -> Dictionary:
 		"carpet_size": carpet.cells.size(),
 		"loose": loose,
 		"loose_total": loose_popcorn,
+		"machines": machines.to_list(),
 	}
 
 
@@ -185,7 +193,7 @@ func _anyone_carrying() -> bool:
 
 ## Alles, was noch weg muss: einzelne Stücke plus Teppich.
 func popcorn_count() -> int:
-	return loose_count() + carpet.remaining_popcorn()
+	return loose_count() + carpet.remaining_popcorn() + machines.item_count()
 
 
 func loose_count() -> int:

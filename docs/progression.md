@@ -71,6 +71,24 @@ Foyer zeigen Lager, Faktor und Verkäufe.
 
 Alle Werte: `scripts/upgrades.gd` und `scripts/locations.gd`.
 
+## Bauen im Saal (Förderbänder, Saugrohre)
+
+Mit **B** schaltet man in einem Saal den Bau-Modus an. Gebaut wird auf einem 1-m-Raster
+am Boden (nicht auf Sitzen, Bühne, an Shop oder Ausgang); eine grüne Vorschau zeigt, ob
+es passt. **1–3** wählt das Bauteil, **R** dreht, **Linksklick** baut, **Rechtsklick**
+reißt ab (die Hälfte des Preises kommt zurück, Popcorn darauf fällt herunter).
+
+| Bauteil | Preis | Was es tut |
+|---|---|---|
+| Förderband | 25 $ | Schiebt Popcorn Feld für Feld in Pfeilrichtung, 5 pro Sekunde, bis zu 4 Stück pro Feld. |
+| Saugrohr | 400 $ | Saugt Teppich und einzelne Stücke im Umkreis von 1,6 m ein (8 pro Sekunde, Puffer 30) und gibt sie vorne aufs Band. |
+| Mülleimer | 150 $ | Ein zusätzlicher, echter Mülleimer als Ziel für Bänder. |
+
+Zeigt ein Band oder Saugrohr direkt auf einen Mülleimer (gebaut oder fest im Saal),
+landet das Popcorn darin und bringt Geld, mit Fabrik geht es weiter in den Keller.
+Bauten bleiben im Saal, auch nach dem Verlassen und im Spielstand. Popcorn auf Bändern
+zählt zum Saal: Er ist erst sauber, wenn auch die Bänder leer sind.
+
 ## Charakter
 
 Kosmetisch, ohne Einfluss aufs Spiel: Farbe, Hut (Kinomütze, Zylinder, Partyhut, Krone,

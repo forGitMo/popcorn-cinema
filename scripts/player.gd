@@ -75,6 +75,8 @@ var _sweep_phase := 0.0
 var _sweep_amount := 0.0
 ## false, solange z. B. der Shop offen ist.
 var input_enabled := true
+## Bau-Modus aktiv (siehe BuildTool): dann wird nicht gesammelt oder geworfen.
+var building := false
 var _grab_cooldown := 0.0
 var _throw_cooldown := 0.0
 var _near: Node3D = null
@@ -424,10 +426,10 @@ func _physics_process(delta: float) -> void:
 	_throw_cooldown -= delta
 	_sweep_cooldown -= delta
 	var mouse_ok := input_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if mouse_ok and Input.is_action_pressed("grab"):
+	if mouse_ok and not building and Input.is_action_pressed("grab"):
 		try_grab()
 		try_sweep()
-	if mouse_ok and Input.is_action_pressed("throw") and _throw_cooldown <= 0.0:
+	if mouse_ok and not building and Input.is_action_pressed("throw") and _throw_cooldown <= 0.0:
 		throw_one()
 	_update_near()
 
@@ -713,7 +715,7 @@ func _process(delta: float) -> void:
 	_land_dip = move_toward(_land_dip, 0.0, delta * 0.6)
 	_sway = _sway.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
 	# Fegen: lokal sofort beim Drücken, bei Mitspielern über `sweeping` vom Host.
-	var wants_sweep := sweeping or (is_local() and input_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+	var wants_sweep := sweeping or (is_local() and input_enabled and not building and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
 		and Input.is_action_pressed("grab") and carried < hand_capacity)
 	_sweep_amount = move_toward(_sweep_amount, 1.0 if wants_sweep else 0.0, delta * 5.0)
 	_sweep_phase += delta * (5.0 + 6.0 * _sweep_amount)

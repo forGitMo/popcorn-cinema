@@ -29,6 +29,8 @@ var hall: Hall:
 ## Die auf diesem Rechner gesteuerte Figur (null, bis sie gespawnt ist).
 var player: Player
 var shop_ui: ShopUI
+## Bau-Modus der eigenen Figur (Bänder, Saugrohre, Mülleimer im Saal).
+var build_tool: BuildTool
 var creator: CharacterCreator
 ## Beim Spielstart den Charakter-Editor öffnen (Tests schalten das ab).
 var open_creator_on_start := DisplayServer.get_name() != "headless"
@@ -261,6 +263,10 @@ func _bind_local_player(p: Player) -> void:
 	player = p
 	hud.bind_player(p)
 	p.shop_requested.connect(_open_shop)
+	build_tool = BuildTool.new()
+	build_tool.name = "BuildTool"
+	build_tool.player = p
+	add_child(build_tool)
 	p.wardrobe_requested.connect(_open_creator)
 	if not Settings.appearance.is_empty():
 		p.request_appearance(Settings.appearance)

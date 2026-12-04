@@ -16,6 +16,8 @@
   sich selbst aus, wo man putzt; jeder Saal merkt sich, wie weit er schon sauber ist.
 - **Popcorn-Fabrik im Keller:** Mülleimer rutschen in den Keller, Popcorn wird gereinigt,
   neu gepoppt, glasiert und verpackt und am Kiosk teurer verkauft.
+- **Automatik im Saal:** selbst Förderbänder, Saugrohre und Mülleimer bauen, die das
+  Popcorn von allein wegschaffen (wie Factorio, nur im Kleinen).
 - **Charakter:** eigener Look (Farbe, Hut, Augen, Extra) im Mitarbeiterraum
 - **Ende:** Das Spiel hat ein echtes Ende, es ist kein endloses Idle-Game.
 
@@ -46,6 +48,7 @@ Details zur Technik und zum späteren Steam-Anschluss: [docs/multiplayer.md](doc
 | Linksklick halten | Popcorn in der Nähe aufsammeln und den Boden fegen (Hände fassen 5) |
 | Rechtsklick (halten) | Popcorn dorthin werfen, wo das Fadenkreuz hinzeigt |
 | E | am Mülleimer ausleeren, an der Popcorn-Theke den Shop öffnen, im Mitarbeiterraum an der Garderobe den Charakter ändern oder durch eine Tür gehen (Foyer, Säle) |
+| B | im Saal: Bau-Modus an/aus. Dann 1–3 Bauteil wählen (Förderband, Saugrohr, Mülleimer), R drehen, Linksklick bauen, Rechtsklick abreißen |
 | Esc | Pausenmenü: Einstellungen (Maus, Lautstärke, Vollbild) und zurück ins Menü |
 
 Jedes Popcorn im Mülleimer bringt 1 $. Treffer per Wurf zählen genauso.
@@ -62,6 +65,7 @@ automatisch gespeichert. Alles im Detail: [docs/progression.md](docs/progression
 
 ![Foyer mit Türen zu den Sälen](docs/img/foyer.png)
 ![Popcorn-Fabrik im Keller](docs/img/fabrik.png)
+![Förderbänder und Saugrohr im Saal](docs/img/foerderbaender.png)
 ![Popcorn-Teppich](docs/img/popcorn-teppich.png)
 ![Fegen zieht Bahnen](docs/img/fegen.png)
 ![Ich-Perspektive im vollen Saal](docs/img/ich-perspektive.png)
