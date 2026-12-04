@@ -11,7 +11,8 @@ const CINEMAS := [
 ]
 
 ## width/depth in Metern, rows = Sitzreihen, seats = Sitze pro Seite,
-## value = $ pro Popcorn, popcorn = so viel liegt zu Beginn im Saal.
+## value = $ pro Popcorn, popcorn = so viel steckt im Popcorn-Teppich auf dem Boden;
+## dazu kommt noch einmal die Hälfte als einzelne Stücke und Häufchen.
 const HALLS := [
 	{"cinema": 0, "hall": "Saal 1", "width": 18, "depth": 22, "rows": 6, "seats": 5, "value": 1, "popcorn": 900},
 	{"cinema": 0, "hall": "Saal 2", "width": 22, "depth": 26, "rows": 8, "seats": 6, "value": 2, "popcorn": 1200},

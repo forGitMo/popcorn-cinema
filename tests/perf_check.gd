@@ -16,8 +16,10 @@ func _run() -> void:
 	var t0 := Time.get_ticks_msec()
 	GameState.levels.hall = index
 	GameState.upgrades_changed.emit()
+	GameState.request_start_shift()
 	await get_tree().process_frame
 	print("Aufbau Saal %d: %d ms, Popcorn: %d" % [index, Time.get_ticks_msec() - t0, main.hall.popcorn_count()])
+	await get_tree().create_timer(0.5).timeout
 	var t1 := Time.get_ticks_usec()
 	for i in 120:
 		await get_tree().physics_frame

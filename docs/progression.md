@@ -6,8 +6,14 @@
    Charakter-Editor. Im Raum gibt es die Garderobe (Aussehen ändern), die Popcorn-Theke
    (Shop) und die Tür „Zum Saal“.
 2. **Saal = Level:** Durch die Tür geht das ganze Team in den nächsten Saal. Er ist
-   randvoll mit Popcorn: auf dem Boden, auf den Sitzen, auf der Bühne. Oben zeigt ein
-   Balken, wie viel noch liegt. Es fällt nichts nach.
+   randvoll mit Popcorn: Der ganze Boden ist ein Popcorn-Teppich, dazu liegen einzelne
+   Stücke und Häufchen auf Boden, Sitzen und Bühne. Oben zeigt ein Balken, wie viel
+   noch liegt. Es fällt nichts nach.
+   - **Fegen:** Linksklick halten fegt dort, wo das Fadenkreuz auf den Boden zeigt, und
+     zieht sichtbare Bahnen in den Teppich. Breite der Bahn je Werkzeug: Hand 0,3 m,
+     Besen 0,55 m, Staubsauger 0,75 m, Industriesauger 1 m, Riesensauger 1,5 m (Radius).
+     Gefegtes landet in Hand bzw. Behälter. Drohnen fegen den Teppich, wenn keine
+     einzelnen Stücke mehr herumliegen.
 3. **Saal sauber:** Liegt nichts mehr herum und hat niemand mehr Popcorn in der Hand,
    jubelt das Team („Saal sauber!“). Danach geht es zurück in den Mitarbeiterraum, der
    nächste Saal ist dran.
@@ -15,6 +21,8 @@
    (weggeräumtes Popcorn, Spielzeit, Team). Danach kann man weiterspielen.
 
 ## Säle
+
+Popcorn = so viel steckt im Teppich; dazu kommt die Hälfte davon als einzelne Stücke.
 
 | # | Kino | Saal | Popcorn | $ pro Popcorn | Größe |
 |---|---|---|---|---|---|

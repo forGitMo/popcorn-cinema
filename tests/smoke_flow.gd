@@ -50,6 +50,13 @@ func _run() -> void:
 	player.global_position = target.global_position + Vector3(0, 0.1, 0.6)
 	await _physics_frames(5)
 	_check(player.try_grab(), "Aufsammeln klappt")
+	player.carried = 0
+	var cells: int = main.hall.carpet.remaining_count
+	for i in 10:
+		player._sweep_cooldown = 0.0
+		player.try_sweep()
+		await _physics_frames(2)
+	_check(main.hall.carpet.remaining_count < cells, "Fegen zieht eine Bahn in den Teppich")
 	await _frames(30)
 	main._back_to_menu()
 	await _until(func(): return get_tree().current_scene is Control and get_tree().current_scene.name == "Menu", 5.0)

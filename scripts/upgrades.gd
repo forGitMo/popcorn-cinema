@@ -4,17 +4,18 @@ class_name Upgrades
 
 const _Locations := preload("res://scripts/locations.gd")
 
-## Werkzeug: wie weit und wie schnell man Popcorn aufsammelt.
+## Werkzeug: wie weit und wie schnell man Popcorn aufsammelt. sweep = Breite (Radius)
+## der Bahn, die man in den Popcorn-Teppich fegt.
 const TOOLS := [
-	{"name": "Bloße Hand", "cost": 0, "radius": 1.4, "interval": 0.12,
+	{"name": "Bloße Hand", "cost": 0, "radius": 1.4, "interval": 0.12, "sweep": 0.3,
 		"desc": "Ein Popcorn nach dem anderen."},
-	{"name": "Besen", "cost": 40, "radius": 2.3, "interval": 0.06,
+	{"name": "Besen", "cost": 40, "radius": 2.3, "interval": 0.06, "sweep": 0.55,
 		"desc": "Fegt Popcorn aus größerem Umkreis zusammen."},
-	{"name": "Staubsauger", "cost": 250, "radius": 3.6, "interval": 0.025,
+	{"name": "Staubsauger", "cost": 250, "radius": 3.6, "interval": 0.025, "sweep": 0.75,
 		"desc": "Saugt alles im weiten Umkreis blitzschnell ein."},
-	{"name": "Industriesauger", "cost": 3000, "radius": 5.0, "interval": 0.015,
+	{"name": "Industriesauger", "cost": 3000, "radius": 5.0, "interval": 0.015, "sweep": 1.0,
 		"desc": "Profi-Gerät mit riesiger Reichweite."},
-	{"name": "Riesensauger", "cost": 40000, "radius": 8.0, "interval": 0.008,
+	{"name": "Riesensauger", "cost": 40000, "radius": 8.0, "interval": 0.008, "sweep": 1.5,
 		"desc": "Saugt halbe Sitzreihen auf einmal leer."},
 ]
 

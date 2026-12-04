@@ -1,6 +1,6 @@
 extends Node
 ## Entwickler-Werkzeug: startet das Spiel, wartet kurz und speichert ein Bildschirmfoto.
-##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [shop] [guests=3] [staff] [creator]
+##   godot res://tests/screenshot.tscn -- out=/pfad/bild.png [tool=2] [container=1] [shop] [guests=3] [staff] [creator] [stripes] [sweep]
 ## Ohne `staff` geht es gleich durch die Tür in den Saal.
 
 func _ready() -> void:
@@ -45,6 +45,17 @@ func _ready() -> void:
 		GameState.play_time = 2.0 * 3600 + 17 * 60
 		GameState.finale = GameState.Finale.DONE
 		GameState.finale_changed.emit()
+	if args.has("stripes") and main.hall:
+		# Ein paar gefegte Bahnen vor der Kamera.
+		var base := player.global_position
+		for k in 4:
+			for step in 40:
+				var at := base + Vector3(-3.0 + k * 2.0 + sin(step * 0.25) * 0.4, 0, -1.0 - step * 0.15)
+				main.hall.sweep_carpet(at, 0.3, 1000.0)
+	if args.has("sweep"):
+		player.sweeping = true
+		player._sweep_hold = 999.0
+		player._sweep_phase = float(args.sweep) if args.sweep != "" else 1.2
 	if args.has("creator"):
 		main._open_creator()
 	if args.has("pitch"):

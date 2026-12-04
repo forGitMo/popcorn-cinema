@@ -2,11 +2,16 @@ class_name Hall
 extends Node3D
 ## Ein Kinosaal = ein Level: Boden, Wände, Leinwand, Sitzreihen, Mülleimer, Shop.
 ## Größe, Farben und Popcorn-Menge kommen aus Locations.HALLS (siehe `setup`).
-## Der Saal startet randvoll mit Popcorn (Boden, Sitze, Bühne). Ist alles weg,
-## jubelt das Team kurz und es geht in den nächsten Saal.
+## Der Saal startet randvoll mit Popcorn: Der Boden ist komplett mit einem
+## Popcorn-Teppich bedeckt (zum Freifegen, siehe popcorn_carpet.gd), dazu liegen
+## einzelne Stücke und Häufchen auf Boden, Sitzen und Bühne. Ist alles weg, jubelt
+## das Team kurz und es geht zurück in den Mitarbeiterraum.
 
 const POPCORN_SCENE := preload("res://scenes/popcorn.tscn")
 const DRONE_SCENE := preload("res://scenes/drone.tscn")
+const CarpetScript := preload("res://scripts/popcorn_carpet.gd")
+## Kein Teppich so nah an den Wänden (da kommt keiner hin).
+const CARPET_WALL_MARGIN := 0.45
 const ROW_SPACING := 1.9
 const SEAT_WIDTH := 0.7
 const AISLE_WIDTH := 1.8
@@ -25,6 +30,10 @@ var wall_height := 6.0
 var rows := 6
 var seats_per_side := 5
 var total_popcorn := 200
+## Popcorn im Teppich und als einzelne Stücke.
+var carpet_popcorn := 900
+var loose_popcorn := 450
+var carpet: Node3D
 var first_row_z := -5.0
 var colors: Dictionary
 
@@ -51,7 +60,9 @@ func setup(index: int) -> void:
 	seats_per_side = h.seats
 	wall_height = 6.0 + (width - 18.0) * 0.12
 	first_row_z = -depth / 2.0 + 6.0
-	total_popcorn = h.popcorn
+	carpet_popcorn = h.popcorn
+	loose_popcorn = h.popcorn / 2
+	total_popcorn = carpet_popcorn + loose_popcorn
 	colors = Locations.CINEMAS[h.cinema]
 
 
@@ -64,10 +75,13 @@ func _ready() -> void:
 	_build_seats()
 	_build_trash_cans()
 	_build_shop()
+	_build_carpet()
 	_build_lights()
 	_build_popcorn_root()
 	_build_drones_root()
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
+	if not multiplayer.is_server():
+		carpet.request_state.call_deferred()
 	if multiplayer.is_server():
 		if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 			_start()
@@ -132,12 +146,34 @@ func _anyone_carrying() -> bool:
 	return false
 
 
+## Alles, was noch weg muss: einzelne Stücke plus Teppich.
 func popcorn_count() -> int:
+	return loose_count() + carpet.remaining_popcorn()
+
+
+func loose_count() -> int:
 	var n := 0
 	for p in popcorn_root.get_children():
 		if not p.collected:
 			n += 1
 	return n
+
+
+func _build_carpet() -> void:
+	carpet = CarpetScript.new()
+	carpet.name = "Carpet"
+	carpet.setup(Vector2(width, depth), carpet_popcorn, func(x: float, z: float) -> bool:
+		if absf(x) > width / 2.0 - CARPET_WALL_MARGIN or absf(z) > depth / 2.0 - CARPET_WALL_MARGIN:
+			return false
+		return _surface_height(x, z) == 0.0)
+	add_child(carpet)
+
+
+## Nur auf dem Host: Teppich an einer Stelle (Welt-Koordinaten) freifegen.
+## Gibt zurück, wie viel Popcorn dabei aufgesammelt wurde (höchstens `budget`).
+func sweep_carpet(at: Vector3, radius: float, budget: float) -> float:
+	var local := to_local(at)
+	return carpet.sweep(Vector2(local.x, local.z), radius, budget)
 
 
 func _on_upgrades_changed() -> void:
@@ -169,7 +205,7 @@ func fill_with_popcorn() -> void:
 	var hd := depth / 2.0 - 0.4
 	var placed := 0
 	var tries := 0
-	while placed < total_popcorn and tries < total_popcorn * 20:
+	while placed < loose_popcorn and tries < loose_popcorn * 20:
 		tries += 1
 		var x := randf_range(-hw, hw)
 		var z := randf_range(-hd + 0.3, hd)
@@ -178,7 +214,7 @@ func fill_with_popcorn() -> void:
 			continue
 		# Mal einzeln, mal kleine Häufchen – sieht nach echtem Kino-Chaos aus.
 		var heap := 1 if randf() < 0.6 else randi_range(3, 7)
-		for i in mini(heap, total_popcorn - placed):
+		for i in mini(heap, loose_popcorn - placed):
 			var off := Vector2.from_angle(randf() * TAU) * randf() * 0.25 * (0 if i == 0 else 1)
 			var hx := x + off.x
 			var hz := z + off.y
@@ -189,8 +225,9 @@ func fill_with_popcorn() -> void:
 			add_popcorn(Vector3(hx, hy + Popcorn.RADIUS + (0.08 * (i % 3) if i > 0 else 0.0), hz), Vector3.ZERO, true)
 			placed += 1
 	_filled = true
-	GameState.set_hall_progress(placed, placed, false)
-	total_popcorn = placed
+	loose_popcorn = placed
+	total_popcorn = loose_popcorn + carpet_popcorn
+	GameState.set_hall_progress(popcorn_count(), total_popcorn, false)
 
 
 ## Höhe der Oberfläche an einer Stelle (Boden, Sitzfläche, Bühne) oder -1, wenn dort
@@ -226,9 +263,9 @@ func add_popcorn(pos: Vector3, velocity := Vector3.ZERO, resting := false) -> Po
 
 
 func _build_room() -> void:
-	var carpet: Color = colors.carpet
+	var carpet_color: Color = colors.carpet
 	var wall: Color = colors.wall
-	Toon.solid_box(self, Vector3(width, 0.2, depth), carpet, Vector3(0, -0.1, 0))
+	Toon.solid_box(self, Vector3(width, 0.2, depth), carpet_color, Vector3(0, -0.1, 0))
 	var hw := width / 2.0
 	var hd := depth / 2.0
 	var y := wall_height / 2.0

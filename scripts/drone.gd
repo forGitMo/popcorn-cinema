@@ -1,7 +1,8 @@
 class_name Drone
 extends Node3D
 ## Putz-Drohne: fliegt selbstständig zum nächsten Popcorn, sammelt bis zu 10 Stück
-## und bringt sie zum nächsten Mülleimer. Läuft nur auf dem Host; Clients sehen die
+## und bringt sie zum nächsten Mülleimer. Liegen keine einzelnen Stücke mehr herum,
+## fegt sie den Popcorn-Teppich frei. Läuft nur auf dem Host; Clients sehen die
 ## synchronisierte Position.
 
 const SPEED := 6.0
@@ -11,6 +12,9 @@ const PICK_DISTANCE := 0.8
 
 var carried := 0
 var _target: Popcorn = null
+var _carpet_goal := Vector3.INF
+var _carpet_acc := 0.0
+const SWEEP_RADIUS := 0.5
 var _visual: Node3D
 var _rotors: Array[Node3D] = []
 var _time := randf() * TAU
@@ -69,6 +73,8 @@ func _physics_process(delta: float) -> void:
 	if _target == null or not is_instance_valid(_target) or _target.collected:
 		_target = _find_popcorn()
 	if _target == null:
+		if _sweep_carpet(delta):
+			return
 		if carried > 0:
 			_deliver(delta)
 		return
@@ -78,6 +84,28 @@ func _physics_process(delta: float) -> void:
 		_target.collect(self)
 		_target = null
 		carried += 1
+
+
+## Teppich fegen: zur nächsten vollen Stelle fliegen und dort saugen.
+func _sweep_carpet(delta: float) -> bool:
+	var hall := get_tree().get_first_node_in_group("hall") as Hall
+	if hall == null:
+		return false
+	if _carpet_goal == Vector3.INF:
+		var local := hall.to_local(global_position)
+		var p: Vector2 = hall.carpet.nearest_full(Vector2(local.x, local.z))
+		if p == Vector2.INF:
+			return false
+		_carpet_goal = hall.to_global(Vector3(p.x, 0.7, p.y))
+	_fly_to(_carpet_goal, delta)
+	if Vector2(global_position.x - _carpet_goal.x, global_position.z - _carpet_goal.z).length() < 0.3:
+		var got: float = hall.sweep_carpet(_carpet_goal, SWEEP_RADIUS, CAPACITY - carried)
+		_carpet_acc += got
+		var whole := int(floor(_carpet_acc + 0.0001))
+		_carpet_acc -= whole
+		carried = mini(carried + whole, CAPACITY)
+		_carpet_goal = Vector3.INF
+	return true
 
 
 func _deliver(delta: float) -> void:
