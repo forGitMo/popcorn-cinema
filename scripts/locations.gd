@@ -32,6 +32,7 @@ static func hall_title(index: int) -> String:
 ## Orte in der Open World: Mitarbeiterraum, Foyer und die Säle (Index ≥ 0).
 const STAFF := -2
 const LOBBY := -1
+const CELLAR := -3
 
 
 static func zone_name(zone: int) -> String:
@@ -40,6 +41,8 @@ static func zone_name(zone: int) -> String:
 			return "Mitarbeiterraum"
 		LOBBY:
 			return "Foyer"
+		CELLAR:
+			return "Keller (Popcorn-Fabrik)"
 	return hall_title(zone)
 
 
@@ -51,4 +54,6 @@ static func zone_origin(zone: int) -> Vector3:
 			return Vector3(0, 0, -80)
 		LOBBY:
 			return Vector3.ZERO
+		CELLAR:
+			return Vector3(0, 0, 80)
 	return Vector3(300 + zone * 120, 0, 0)

@@ -71,7 +71,7 @@ func _run() -> void:
 
 	# Shop an der Theke öffnen.
 	var opened := [false]
-	player.shop_requested.connect(func(): opened[0] = true)
+	player.shop_requested.connect(func(_lines, _title): opened[0] = true)
 	var shop: ShopKiosk = main.hall.get_node("Shop")
 	player.global_position = shop.global_position + Vector3(0, 0.1, -1.6)
 	await _physics_frames(3)

@@ -7,6 +7,9 @@ signal closed
 var _rows := {}
 var _panel: PanelContainer
 var _money_label: Label
+var _title: Label
+## Welche Upgrade-Linien gerade angezeigt werden (Theke oder Fabrik-Pult).
+var _lines: Array = Upgrades.LINE_ORDER
 
 
 func _ready() -> void:
@@ -35,14 +38,14 @@ func _ready() -> void:
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 18)
 	_panel.add_child(vbox)
-	var title := _label("Kino-Shop", 48, Color(1.0, 0.85, 0.2))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(title)
+	_title = _label("Kino-Shop", 48, Color(1.0, 0.85, 0.2))
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(_title)
 	_money_label = _label("", 30, Color.WHITE)
 	_money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_money_label)
 
-	for line in Upgrades.LINE_ORDER:
+	for line in Upgrades.LINE_ORDER + Upgrades.FACTORY_ORDER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 24)
 		var info := VBoxContainer.new()
@@ -59,7 +62,7 @@ func _ready() -> void:
 		button.pressed.connect(_on_buy.bind(line))
 		row.add_child(button)
 		vbox.add_child(row)
-		_rows[line] = {"head": head, "desc": desc, "button": button}
+		_rows[line] = {"row": row, "head": head, "desc": desc, "button": button}
 
 	var close := Button.new()
 	close.text = "Schließen (E)"
@@ -84,7 +87,11 @@ func _on_money_changed(_amount: int) -> void:
 	_refresh()
 
 
-func open_shop() -> void:
+func open_shop(lines: Array = Upgrades.LINE_ORDER, title := "Kino-Shop") -> void:
+	_lines = lines
+	_title.text = title
+	for line in _rows:
+		_rows[line].row.visible = _lines.has(line)
 	visible = true
 	add_to_group("open_menu")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -108,7 +115,7 @@ func _input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	_money_label.text = "Geld: %d $" % GameState.money
-	for line in Upgrades.LINE_ORDER:
+	for line in _lines:
 		var row: Dictionary = _rows[line]
 		var cur := GameState.current(line)
 		var nxt := GameState.next_upgrade(line)
