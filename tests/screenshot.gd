@@ -26,6 +26,8 @@ func _ready() -> void:
 		var guest: Player = main.players_root.get_node(str(100 + i))
 		guest.position = Vector3(-1.5 + i * 1.6, 0.1, 2.8 - i * 0.5)
 		guest.rotation.y = PI + 0.4 * (i - 1)
+	if args.has("pause"):
+		main._open_pause()
 	if args.has("shop"):
 		main._open_shop()
 	await get_tree().process_frame

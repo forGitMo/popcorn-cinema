@@ -6,6 +6,7 @@ const GAME_SCENE := "res://scenes/main.tscn"
 var _name_edit: LineEdit
 var _address_edit: LineEdit
 var _message: Label
+var _settings: SettingsPanel
 
 
 func _ready() -> void:
@@ -49,7 +50,14 @@ func _ready() -> void:
 		get_tree().root.remove_meta("menu_message")
 	box.add_child(_message)
 	box.add_child(_label("Host-Port: %d (UDP). Im LAN die IP des Host-Rechners eintragen." % Net.DEFAULT_PORT, 18, Color(0.7, 0.7, 0.75)))
+	var settings_toggle := _button("Einstellungen", func(): _settings.visible = not _settings.visible)
+	box.add_child(settings_toggle)
+	_settings = SettingsPanel.new()
+	_settings.visible = false
+	box.add_child(_settings)
 	box.add_child(_button("Beenden", get_tree().quit))
+	var version := _label("Version %s" % ProjectSettings.get_setting("application/config/version", "?"), 16, Color(0.5, 0.5, 0.55))
+	box.add_child(version)
 
 
 func _new_game() -> void:
