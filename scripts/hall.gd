@@ -10,9 +10,11 @@ extends Node3D
 @export var rows := 6
 @export var seats_per_side := 5
 @export var start_popcorn := 30
-@export var max_popcorn := 80
+
+## Kommen aus dem Zuschauer-Upgrade (GameState).
+var max_popcorn := 80
 ## Sekunden zwischen zwei neuen Popcorn.
-@export var spawn_interval := 1.0
+var spawn_interval := 1.0
 
 const POPCORN_SCENE := preload("res://scenes/popcorn.tscn")
 const ROW_SPACING := 1.9
@@ -31,7 +33,10 @@ func _ready() -> void:
 	_build_screen()
 	_build_seats()
 	_build_trash_cans()
+	_build_shop()
 	_build_lights()
+	GameState.upgrades_changed.connect(_apply_audience)
+	_apply_audience()
 	for i in start_popcorn:
 		spawn_popcorn()
 
@@ -42,6 +47,12 @@ func _process(delta: float) -> void:
 		_spawn_timer = 0.0
 		if get_tree().get_nodes_in_group("popcorn").size() < max_popcorn:
 			spawn_popcorn()
+
+
+func _apply_audience() -> void:
+	var audience := GameState.current("audience")
+	spawn_interval = audience.spawn_interval
+	max_popcorn = audience.max_popcorn
 
 
 func player_spawn_point() -> Vector3:
@@ -124,10 +135,17 @@ func _build_seats() -> void:
 func _build_trash_cans() -> void:
 	var hw := width / 2.0
 	var hd := depth / 2.0
-	for pos in [Vector3(-hw + 1.2, 0, hd - 1.5), Vector3(hw - 1.2, 0, FIRST_ROW_Z - 1.5)]:
+	for pos in [Vector3(-hw + 1.2, 0, hd - 3.5), Vector3(hw - 1.2, 0, FIRST_ROW_Z - 1.5)]:
 		var trash := TrashCan.new()
 		add_child(trash)
 		trash.position = pos
+
+
+func _build_shop() -> void:
+	var shop := ShopKiosk.new()
+	add_child(shop)
+	shop.position = Vector3(-width / 2.0 + 2.5, 0, depth / 2.0 - 1.0)
+	shop.rotation.y = PI
 
 
 func _build_lights() -> void:

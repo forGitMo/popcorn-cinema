@@ -2,10 +2,13 @@
 # Startet alle automatischen Tests ohne Fenster.
 # Aufruf: GODOT=/pfad/zu/godot ./run_tests.sh   (Standard: "godot" im PATH)
 GODOT="${GODOT:-godot}"
+DIR="$(cd "$(dirname "$0")" && pwd)"
 status=0
-for t in tests/test_*.tscn; do
-	echo "== $t"
-	"$GODOT" --headless --path "$(dirname "$0")" "res://$t" 2>&1 | grep -E "✓|✗|OK:|FEHLGESCHLAGEN|SCRIPT ERROR" || status=1
-	"$GODOT" --headless --path "$(dirname "$0")" "res://$t" >/dev/null 2>&1 || status=1
+for t in "$DIR"/tests/test_*.tscn; do
+	name="tests/$(basename "$t")"
+	echo "== $name"
+	out="$("$GODOT" --headless --path "$DIR" "res://$name" 2>&1)" || status=1
+	echo "$out" | grep -E "✓|✗|OK:|FEHLGESCHLAGEN|SCRIPT ERROR" || status=1
+	echo "$out" | grep -q "SCRIPT ERROR" && status=1
 done
 exit $status

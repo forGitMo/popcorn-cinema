@@ -7,6 +7,10 @@ var _failures := 0
 
 
 func _ready() -> void:
+	# Notbremse: hängt ein Test (z. B. nach einem Skriptfehler), gilt er als fehlgeschlagen.
+	get_tree().create_timer(30.0).timeout.connect(func():
+		print("FEHLGESCHLAGEN: Zeitüberschreitung")
+		get_tree().quit(1))
 	_run.call_deferred()
 
 

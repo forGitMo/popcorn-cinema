@@ -33,11 +33,21 @@
 | Maus | umsehen |
 | Leertaste | springen |
 | Linksklick halten | Popcorn in der Nähe aufsammeln (Hand fasst 5) |
-| Rechtsklick | ein Popcorn dorthin werfen, wo das Fadenkreuz hinzeigt |
-| E | am Mülleimer die ganze Hand ausleeren |
+| Rechtsklick (halten) | Popcorn dorthin werfen, wo das Fadenkreuz hinzeigt |
+| E | am Mülleimer alles ausleeren, an der Popcorn-Theke den Shop öffnen |
 | Esc | Maus freigeben (Klick fängt sie wieder) |
 
 Jedes Popcorn im Mülleimer bringt 1 $. Treffer per Wurf zählen genauso.
+
+## Upgrades (Shop an der Popcorn-Theke)
+
+| Linie | Stufen |
+|---|---|
+| Werkzeug | Bloße Hand → Besen (40 $) → Staubsauger (250 $) |
+| Behälter | Hände (5) → Eimer (20, 30 $) → Müllsack (60, 150 $) |
+| Zuschauer | Halb voll → Voller Saal (60 $) → Ausverkauft (200 $) → Premiere (500 $) |
+
+Werte stehen zentral in `scripts/upgrades.gd`.
 
 ## Tests
 
@@ -59,6 +69,6 @@ tests/     automatische Tests und Screenshot-Werkzeug
 
 ## Status
 
-Spielbarer Prototyp: ein Kinosaal, Popcorn aufsammeln, werfen, Geld verdienen.
+Spielbarer Prototyp: ein Kinosaal, Popcorn aufsammeln, werfen, Geld verdienen, Upgrades im Shop kaufen.
 
 ![Prototyp](docs/img/prototyp.png)

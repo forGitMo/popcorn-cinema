@@ -1,0 +1,120 @@
+class_name ShopUI
+extends CanvasLayer
+## Upgrade-Shop: eine Zeile pro Upgrade-Linie mit Kaufen-Knopf.
+
+signal closed
+
+var _rows := {}
+var _panel: PanelContainer
+var _money_label: Label
+
+
+func _ready() -> void:
+	layer = 10
+	visible = false
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.45)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_sibling(bg)
+	center.move_to_front()
+
+	_panel = PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.18, 0.1, 0.22)
+	style.border_color = Color(1.0, 0.8, 0.2)
+	style.set_border_width_all(4)
+	style.set_corner_radius_all(18)
+	style.set_content_margin_all(28)
+	_panel.add_theme_stylebox_override("panel", style)
+	center.add_child(_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 18)
+	_panel.add_child(vbox)
+	var title := _label("Kino-Shop", 48, Color(1.0, 0.85, 0.2))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(title)
+	_money_label = _label("", 30, Color.WHITE)
+	_money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(_money_label)
+
+	for line in Upgrades.LINE_ORDER:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 24)
+		var info := VBoxContainer.new()
+		info.custom_minimum_size.x = 620
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var head := _label("", 30, Color.WHITE)
+		var desc := _label("", 22, Color(0.85, 0.85, 0.9))
+		info.add_child(head)
+		info.add_child(desc)
+		row.add_child(info)
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(240, 64)
+		button.add_theme_font_size_override("font_size", 26)
+		button.pressed.connect(_on_buy.bind(line))
+		row.add_child(button)
+		vbox.add_child(row)
+		_rows[line] = {"head": head, "desc": desc, "button": button}
+
+	var close := Button.new()
+	close.text = "Schließen (E)"
+	close.add_theme_font_size_override("font_size", 24)
+	close.pressed.connect(close_shop)
+	vbox.add_child(close)
+
+	GameState.money_changed.connect(func(_m): _refresh())
+	GameState.upgrades_changed.connect(_refresh)
+
+
+func open_shop() -> void:
+	visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_refresh()
+
+
+func close_shop() -> void:
+	if not visible:
+		return
+	visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	closed.emit()
+
+
+func _input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel")):
+		get_viewport().set_input_as_handled()
+		close_shop()
+
+
+func _refresh() -> void:
+	_money_label.text = "Geld: %d $" % GameState.money
+	for line in Upgrades.LINE_ORDER:
+		var row: Dictionary = _rows[line]
+		var cur := GameState.current(line)
+		var nxt := GameState.next_upgrade(line)
+		row.head.text = "%s: %s" % [Upgrades.LINE_NAMES[line], cur.name]
+		if nxt.is_empty():
+			row.desc.text = "Alles gekauft."
+			row.button.text = "Maximum"
+			row.button.disabled = true
+		else:
+			row.desc.text = "Nächstes: %s. %s" % [nxt.name, nxt.desc]
+			row.button.text = "%s (%d $)" % [nxt.name, nxt.cost]
+			row.button.disabled = not GameState.can_afford(nxt.cost)
+
+
+func _on_buy(line: String) -> void:
+	GameState.buy(line)
+
+
+func _label(text: String, size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	return label

@@ -1,36 +1,47 @@
 class_name Player
 extends CharacterBody3D
 ## Spielfigur in der dritten Person.
-## Linksklick halten: Popcorn in der Nähe aufheben. Rechtsklick: eins werfen.
-## E am Mülleimer: ganze Hand ausleeren.
+## Linksklick halten: Popcorn in der Nähe aufheben. Rechtsklick (halten): werfen.
+## E: am Mülleimer ausleeren bzw. am Shop einkaufen.
+## Werkzeug und Behälter kommen aus den Upgrades (GameState).
 
 signal carried_changed(count: int, capacity: int)
-signal near_trash_changed(is_near: bool)
+## Text für den Hinweis unten in der Mitte ("" = nichts in der Nähe).
+signal interact_hint_changed(text: String)
+signal shop_requested
 
 const WALK_SPEED := 5.5
 const ACCELERATION := 40.0
 const JUMP_VELOCITY := 4.8
 const MOUSE_SENSITIVITY := 0.0025
-const GRAB_INTERVAL := 0.12
-const GRAB_RADIUS := 1.4
+const THROW_INTERVAL := 0.15
 const THROW_SPEED := 10.0
+const INTERACT_DISTANCE := 1.9
 const POPCORN_SCENE := preload("res://scenes/popcorn.tscn")
 
-## Wie viel Popcorn auf einmal getragen werden kann (Hand = 5, Upgrades erhöhen das).
-@export var hand_capacity := 5
 @export var body_color := Color(0.3, 0.6, 1.0)
 
 var carried := 0
+var hand_capacity := 5
+var grab_interval := 0.12
+## false, solange z. B. der Shop offen ist.
+var input_enabled := true
 var _grab_cooldown := 0.0
-var _near_trash: TrashCan = null
+var _throw_cooldown := 0.0
+var _near: Node3D = null
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 var _camera_pivot: Node3D
 var _spring_arm: SpringArm3D
 var camera: Camera3D
+var _body: Node3D
 var _hand: Node3D
+var _tool_visual: Node3D
+var _container_visual: Node3D
+var _container_fill: Node3D
 var _hand_pile: Array[Node3D] = []
 var _pickup_area: Area3D
+var _pickup_shape: SphereShape3D
 
 
 func _ready() -> void:
@@ -40,7 +51,20 @@ func _ready() -> void:
 	_build_body()
 	_build_camera()
 	_build_pickup_area()
-	_update_hand_pile()
+	GameState.upgrades_changed.connect(apply_upgrades)
+	apply_upgrades()
+
+
+## Übernimmt Werkzeug und Behälter aus dem aktuellen Upgrade-Stand.
+func apply_upgrades() -> void:
+	var tool := GameState.current("tool")
+	var container := GameState.current("container")
+	_pickup_shape.radius = tool.radius
+	grab_interval = tool.interval
+	hand_capacity = container.capacity
+	_build_tool_visual(GameState.levels.tool)
+	_build_container_visual(GameState.levels.container)
+	_update_carry_visual()
 
 
 func _build_body() -> void:
@@ -52,30 +76,80 @@ func _build_body() -> void:
 	shape.position.y = 0.8
 	add_child(shape)
 
-	var body := Node3D.new()
-	body.name = "Body"
-	add_child(body)
+	_body = Node3D.new()
+	_body.name = "Body"
+	add_child(_body)
 	var capsule_mesh := CapsuleMesh.new()
 	capsule_mesh.radius = 0.4
 	capsule_mesh.height = 1.6
-	Toon.mesh(body, capsule_mesh, body_color, Vector3(0, 0.8, 0))
+	Toon.mesh(_body, capsule_mesh, body_color, Vector3(0, 0.8, 0))
 	# Große Cartoon-Augen schauen nach vorne (-Z).
 	for side in [-1, 1]:
-		Toon.sphere(body, 0.12, Color.WHITE, Vector3(0.15 * side, 1.3, -0.32))
-		Toon.sphere(body, 0.06, Color.BLACK, Vector3(0.15 * side, 1.3, -0.43))
+		Toon.sphere(_body, 0.12, Color.WHITE, Vector3(0.15 * side, 1.3, -0.32))
+		Toon.sphere(_body, 0.06, Color.BLACK, Vector3(0.15 * side, 1.3, -0.43))
 	# Kinomitarbeiter-Mütze.
 	var cap := CylinderMesh.new()
 	cap.top_radius = 0.3
 	cap.bottom_radius = 0.36
 	cap.height = 0.2
-	Toon.mesh(body, cap, Color(0.85, 0.15, 0.2), Vector3(0, 1.62, 0))
-	Toon.box(body, Vector3(0.5, 0.04, 0.25), Color(0.85, 0.15, 0.2), Vector3(0, 1.54, -0.4))
+	Toon.mesh(_body, cap, Color(0.85, 0.15, 0.2), Vector3(0, 1.62, 0))
+	Toon.box(_body, Vector3(0.5, 0.04, 0.25), Color(0.85, 0.15, 0.2), Vector3(0, 1.54, -0.4))
 
 	_hand = Node3D.new()
 	_hand.name = "Hand"
 	_hand.position = Vector3(0.45, 0.95, -0.35)
-	body.add_child(_hand)
+	_body.add_child(_hand)
 	Toon.sphere(_hand, 0.12, Color(1.0, 0.8, 0.65))
+	for i in 5:
+		var piece := Toon.sphere(_hand, 0.06, Color(1.0, 0.95, 0.75))
+		piece.position = Vector3(cos(i * 2.4) * 0.08, 0.1 + i * 0.035, sin(i * 2.4) * 0.08)
+		_hand_pile.append(piece)
+
+
+func _build_tool_visual(level: int) -> void:
+	if _tool_visual:
+		_tool_visual.queue_free()
+	_tool_visual = Node3D.new()
+	_body.add_child(_tool_visual)
+	match level:
+		1: # Besen: Stiel schräg nach vorne, Borsten am Boden.
+			var stick := Toon.box(_tool_visual, Vector3(0.05, 1.3, 0.05), Color(0.6, 0.4, 0.2), Vector3(0.55, 0.6, -0.55))
+			stick.rotation.x = deg_to_rad(-30)
+			Toon.box(_tool_visual, Vector3(0.6, 0.15, 0.15), Color(0.95, 0.8, 0.3), Vector3(0.55, 0.08, -0.9))
+		2: # Staubsauger: Kanister neben dem Spieler, Rohr nach vorne.
+			var can := CylinderMesh.new()
+			can.top_radius = 0.22
+			can.bottom_radius = 0.25
+			can.height = 0.5
+			Toon.mesh(_tool_visual, can, Color(1.0, 0.55, 0.1), Vector3(0.7, 0.25, 0.2))
+			var tube := Toon.box(_tool_visual, Vector3(0.08, 0.08, 1.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.45, -0.45))
+			tube.rotation.x = deg_to_rad(25)
+			Toon.box(_tool_visual, Vector3(0.45, 0.08, 0.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.06, -1.0))
+
+
+func _build_container_visual(level: int) -> void:
+	if _container_visual:
+		_container_visual.queue_free()
+		_container_visual = null
+		_container_fill = null
+	if level == 0:
+		return
+	_container_visual = Node3D.new()
+	_body.add_child(_container_visual)
+	if level == 1: # Eimer in der linken Hand.
+		_container_visual.position = Vector3(-0.55, 0.55, -0.1)
+		var bucket := CylinderMesh.new()
+		bucket.top_radius = 0.22
+		bucket.bottom_radius = 0.17
+		bucket.height = 0.35
+		Toon.mesh(_container_visual, bucket, Color(0.3, 0.5, 0.9))
+	else: # Müllsack auf dem Rücken.
+		_container_visual.position = Vector3(0, 0.9, 0.5)
+		Toon.sphere(_container_visual, 0.38, Color(0.15, 0.15, 0.18))
+	# Popcorn-Füllung, wird mit der Menge größer.
+	_container_fill = Node3D.new()
+	_container_visual.add_child(_container_fill)
+	Toon.sphere(_container_fill, 0.2 if level == 1 else 0.3, Color(1.0, 0.92, 0.65), Vector3(0, 0.12 if level == 1 else 0.3, 0))
 
 
 func _build_camera() -> void:
@@ -101,14 +175,15 @@ func _build_pickup_area() -> void:
 	_pickup_area.collision_mask = Layers.POPCORN
 	_pickup_area.position = Vector3(0, 0.4, -0.5)
 	var shape := CollisionShape3D.new()
-	var sphere := SphereShape3D.new()
-	sphere.radius = GRAB_RADIUS
-	shape.shape = sphere
+	_pickup_shape = SphereShape3D.new()
+	shape.shape = _pickup_shape
 	_pickup_area.add_child(shape)
 	add_child(_pickup_area)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
 		_camera_pivot.rotation.x = clampf(_camera_pivot.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -1.2, 0.5)
@@ -117,19 +192,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("throw"):
-		throw_one()
-	elif event.is_action_pressed("dump"):
-		dump_into_trash()
+	elif event.is_action_pressed("interact"):
+		interact()
 
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
-	elif Input.is_action_just_pressed("jump"):
+	elif input_enabled and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_VELOCITY
 
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if input_enabled else Vector2.ZERO
 	var direction := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
 	var target := direction * WALK_SPEED
 	velocity.x = move_toward(velocity.x, target.x, ACCELERATION * delta)
@@ -137,12 +210,16 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	_grab_cooldown -= delta
-	if Input.is_action_pressed("grab") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	_throw_cooldown -= delta
+	var mouse_ok := input_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if mouse_ok and Input.is_action_pressed("grab"):
 		try_grab()
-	_update_near_trash()
+	if mouse_ok and Input.is_action_pressed("throw") and _throw_cooldown <= 0.0:
+		throw_one()
+	_update_near()
 
 
-## Hebt das nächstgelegene Popcorn auf, falls Platz in der Hand ist.
+## Hebt das nächstgelegene Popcorn auf, falls Platz ist.
 func try_grab() -> bool:
 	if _grab_cooldown > 0.0 or carried >= hand_capacity:
 		return false
@@ -158,8 +235,8 @@ func try_grab() -> bool:
 		return false
 	best.collect(_hand)
 	carried += 1
-	_grab_cooldown = GRAB_INTERVAL
-	_update_hand_pile()
+	_grab_cooldown = grab_interval
+	_update_carry_visual()
 	return true
 
 
@@ -168,7 +245,8 @@ func throw_one() -> bool:
 	if carried <= 0:
 		return false
 	carried -= 1
-	_update_hand_pile()
+	_throw_cooldown = THROW_INTERVAL
+	_update_carry_visual()
 	var popcorn: Popcorn = POPCORN_SCENE.instantiate()
 	get_parent().add_child(popcorn)
 	var start := _hand.global_position + Vector3.UP * 0.2
@@ -177,13 +255,21 @@ func throw_one() -> bool:
 	return true
 
 
-## Leert die ganze Hand in den Mülleimer, wenn man nah genug dran steht.
+## E: Mülleimer → ausleeren, Shop → Shop öffnen.
+func interact() -> void:
+	if _near is TrashCan:
+		dump_into_trash()
+	elif _near is ShopKiosk:
+		shop_requested.emit()
+
+
+## Leert alles Getragene in den Mülleimer, wenn man nah genug dran steht.
 func dump_into_trash() -> bool:
-	if carried <= 0 or _near_trash == null:
+	if carried <= 0 or not (_near is TrashCan):
 		return false
-	_near_trash.deposit(carried)
+	_near.deposit(carried)
 	carried = 0
-	_update_hand_pile()
+	_update_carry_visual()
 	return true
 
 
@@ -199,26 +285,33 @@ func _aim_direction(from: Vector3) -> Vector3:
 	return (target - from).normalized()
 
 
-func _update_near_trash() -> void:
-	var nearest: TrashCan = null
-	for trash in get_tree().get_nodes_in_group("trash_can"):
-		var flat: Vector3 = trash.global_position - global_position
+## Sucht Mülleimer oder Shop in Reichweite.
+func _update_near() -> void:
+	var nearest: Node3D = null
+	var best := INF
+	for node in get_tree().get_nodes_in_group("interactable"):
+		var flat: Vector3 = node.global_position - global_position
 		flat.y = 0
-		if flat.length() <= TrashCan.DUMP_DISTANCE:
-			nearest = trash
-			break
-	if nearest != _near_trash:
-		_near_trash = nearest
-		near_trash_changed.emit(nearest != null)
+		var reach: float = INTERACT_DISTANCE + node.get_meta("reach_bonus", 0.0)
+		if flat.length() <= reach and flat.length() - reach < best:  # am tiefsten in Reichweite gewinnt
+			best = flat.length() - reach
+			nearest = node
+	if nearest != _near:
+		_near = nearest
+		var hint := ""
+		if _near is TrashCan:
+			hint = "E: ausleeren"
+		elif _near is ShopKiosk:
+			hint = "E: Shop öffnen"
+		interact_hint_changed.emit(hint)
 
 
-## Zeigt so viele Mini-Popcorn in der Hand an, wie getragen werden.
-func _update_hand_pile() -> void:
-	while _hand_pile.size() < hand_capacity:
-		var piece := Toon.sphere(_hand, 0.06, Color(1.0, 0.95, 0.75))
-		var i := _hand_pile.size()
-		piece.position = Vector3(cos(i * 2.4) * 0.08, 0.1 + i * 0.035, sin(i * 2.4) * 0.08)
-		_hand_pile.append(piece)
+func _update_carry_visual() -> void:
+	var in_hands: bool = GameState.levels.container == 0
 	for i in _hand_pile.size():
-		_hand_pile[i].visible = i < carried
+		_hand_pile[i].visible = in_hands and i < carried
+	if _container_fill:
+		var fill := float(carried) / float(hand_capacity)
+		_container_fill.visible = carried > 0
+		_container_fill.scale = Vector3.ONE * lerpf(0.3, 1.0, fill)
 	carried_changed.emit(carried, hand_capacity)
