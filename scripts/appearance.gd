@@ -2,6 +2,8 @@ class_name Appearance
 ## Kosmetische Optionen für die Spielfigur. Ein Aussehen ist ein Dictionary mit
 ## einem Index pro Option, z. B. {"body": 2, "hat": 0, "hat_color": 1, "eyes": 3, "extra": 1}.
 
+const _Toon := preload("res://scripts/toon.gd")
+
 const COLORS := [
 	Color(0.3, 0.6, 1.0), Color(0.35, 0.85, 0.4), Color(0.7, 0.45, 1.0), Color(1.0, 0.8, 0.2),
 	Color(1.0, 0.45, 0.7), Color(0.3, 0.9, 0.9), Color(1.0, 0.55, 0.2), Color(0.95, 0.95, 0.95),
@@ -48,7 +50,7 @@ static func build(parent: Node3D, a: Dictionary) -> void:
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.4
 	capsule.height = 1.6
-	Toon.mesh(parent, capsule, body_color, Vector3(0, 0.8, 0))
+	_Toon.mesh(parent, capsule, body_color, Vector3(0, 0.8, 0))
 	_build_eyes(parent, a.eyes)
 	_build_hat(parent, a.hat, hat_color)
 	_build_extra(parent, a.extra, hat_color)
@@ -59,26 +61,26 @@ static func _build_eyes(parent: Node3D, style: int) -> void:
 		var pos := Vector3(0.15 * side, 1.3, -0.32)
 		match style:
 			1: # Kulleraugen
-				Toon.sphere(parent, 0.16, Color.WHITE, pos)
-				Toon.sphere(parent, 0.08, Color.BLACK, pos + Vector3(0, -0.02, -0.13))
+				_Toon.sphere(parent, 0.16, Color.WHITE, pos)
+				_Toon.sphere(parent, 0.08, Color.BLACK, pos + Vector3(0, -0.02, -0.13))
 			2: # Müde: halb geschlossene Lider
-				Toon.sphere(parent, 0.12, Color.WHITE, pos)
-				Toon.sphere(parent, 0.06, Color.BLACK, pos + Vector3(0, -0.03, -0.11))
-				var lid := Toon.sphere(parent, 0.125, Color(0.3, 0.3, 0.35), pos + Vector3(0, 0.03, 0))
+				_Toon.sphere(parent, 0.12, Color.WHITE, pos)
+				_Toon.sphere(parent, 0.06, Color.BLACK, pos + Vector3(0, -0.03, -0.11))
+				var lid := _Toon.sphere(parent, 0.125, Color(0.3, 0.3, 0.35), pos + Vector3(0, 0.03, 0))
 				lid.scale = Vector3(1, 0.55, 1)
 			3: # Sonnenbrille
-				Toon.box(parent, Vector3(0.2, 0.12, 0.05), Color(0.05, 0.05, 0.08), pos + Vector3(0, 0, -0.08))
+				_Toon.box(parent, Vector3(0.2, 0.12, 0.05), Color(0.05, 0.05, 0.08), pos + Vector3(0, 0, -0.08))
 			4: # Zwinkern: links zu
 				if side < 0:
-					Toon.box(parent, Vector3(0.16, 0.03, 0.05), Color.BLACK, pos + Vector3(0, 0, -0.08))
+					_Toon.box(parent, Vector3(0.16, 0.03, 0.05), Color.BLACK, pos + Vector3(0, 0, -0.08))
 				else:
-					Toon.sphere(parent, 0.12, Color.WHITE, pos)
-					Toon.sphere(parent, 0.06, Color.BLACK, pos + Vector3(0, 0, -0.11))
+					_Toon.sphere(parent, 0.12, Color.WHITE, pos)
+					_Toon.sphere(parent, 0.06, Color.BLACK, pos + Vector3(0, 0, -0.11))
 			_:
-				Toon.sphere(parent, 0.12, Color.WHITE, pos)
-				Toon.sphere(parent, 0.06, Color.BLACK, pos + Vector3(0, 0, -0.11))
+				_Toon.sphere(parent, 0.12, Color.WHITE, pos)
+				_Toon.sphere(parent, 0.06, Color.BLACK, pos + Vector3(0, 0, -0.11))
 	if style == 3:
-		Toon.box(parent, Vector3(0.12, 0.03, 0.04), Color(0.05, 0.05, 0.08), Vector3(0, 1.32, -0.4))
+		_Toon.box(parent, Vector3(0.12, 0.03, 0.04), Color(0.05, 0.05, 0.08), Vector3(0, 1.32, -0.4))
 
 
 static func _build_hat(parent: Node3D, style: int, color: Color) -> void:
@@ -88,48 +90,48 @@ static func _build_hat(parent: Node3D, style: int, color: Color) -> void:
 			cap.top_radius = 0.3
 			cap.bottom_radius = 0.36
 			cap.height = 0.2
-			Toon.mesh(parent, cap, color, Vector3(0, 1.62, 0))
-			Toon.box(parent, Vector3(0.5, 0.04, 0.25), color, Vector3(0, 1.54, -0.4))
+			_Toon.mesh(parent, cap, color, Vector3(0, 1.62, 0))
+			_Toon.box(parent, Vector3(0.5, 0.04, 0.25), color, Vector3(0, 1.54, -0.4))
 		1: # Zylinder
 			var top := CylinderMesh.new()
 			top.top_radius = 0.26
 			top.bottom_radius = 0.26
 			top.height = 0.5
-			Toon.mesh(parent, top, color, Vector3(0, 1.85, 0))
+			_Toon.mesh(parent, top, color, Vector3(0, 1.85, 0))
 			var brim := CylinderMesh.new()
 			brim.top_radius = 0.42
 			brim.bottom_radius = 0.42
 			brim.height = 0.04
-			Toon.mesh(parent, brim, color, Vector3(0, 1.6, 0))
+			_Toon.mesh(parent, brim, color, Vector3(0, 1.6, 0))
 		2: # Partyhut mit Bommel
 			var cone := CylinderMesh.new()
 			cone.top_radius = 0.0
 			cone.bottom_radius = 0.25
 			cone.height = 0.55
-			Toon.mesh(parent, cone, color, Vector3(0, 1.85, 0))
-			Toon.sphere(parent, 0.07, Color.WHITE, Vector3(0, 2.14, 0))
+			_Toon.mesh(parent, cone, color, Vector3(0, 1.85, 0))
+			_Toon.sphere(parent, 0.07, Color.WHITE, Vector3(0, 2.14, 0))
 		3: # Krone
 			var ring := CylinderMesh.new()
 			ring.top_radius = 0.3
 			ring.bottom_radius = 0.28
 			ring.height = 0.18
-			Toon.mesh(parent, ring, Color(1.0, 0.82, 0.15), Vector3(0, 1.66, 0))
+			_Toon.mesh(parent, ring, Color(1.0, 0.82, 0.15), Vector3(0, 1.66, 0))
 			for i in 5:
 				var a := TAU * i / 5.0
-				var spike := Toon.box(parent, Vector3(0.08, 0.16, 0.08), Color(1.0, 0.82, 0.15), Vector3(cos(a) * 0.26, 1.82, sin(a) * 0.26))
+				var spike := _Toon.box(parent, Vector3(0.08, 0.16, 0.08), Color(1.0, 0.82, 0.15), Vector3(cos(a) * 0.26, 1.82, sin(a) * 0.26))
 				spike.rotation.y = -a
-				Toon.sphere(parent, 0.035, color, Vector3(cos(a) * 0.26, 1.92, sin(a) * 0.26))
+				_Toon.sphere(parent, 0.035, color, Vector3(cos(a) * 0.26, 1.92, sin(a) * 0.26))
 		4: # Cowboyhut
 			var crown := CylinderMesh.new()
 			crown.top_radius = 0.24
 			crown.bottom_radius = 0.3
 			crown.height = 0.28
-			Toon.mesh(parent, crown, color, Vector3(0, 1.75, 0))
+			_Toon.mesh(parent, crown, color, Vector3(0, 1.75, 0))
 			var brim := CylinderMesh.new()
 			brim.top_radius = 0.6
 			brim.bottom_radius = 0.6
 			brim.height = 0.04
-			var b := Toon.mesh(parent, brim, color.darkened(0.15), Vector3(0, 1.62, 0))
+			var b := _Toon.mesh(parent, brim, color.darkened(0.15), Vector3(0, 1.62, 0))
 			b.scale = Vector3(1, 1, 0.8)
 
 
@@ -137,19 +139,19 @@ static func _build_extra(parent: Node3D, style: int, color: Color) -> void:
 	match style:
 		1: # Fliege
 			for side in [-1, 1]:
-				var wing := Toon.box(parent, Vector3(0.14, 0.12, 0.05), color, Vector3(0.08 * side, 0.98, -0.4))
+				var wing := _Toon.box(parent, Vector3(0.14, 0.12, 0.05), color, Vector3(0.08 * side, 0.98, -0.4))
 				wing.rotation.z = 0.3 * side
-			Toon.sphere(parent, 0.04, color.darkened(0.3), Vector3(0, 0.98, -0.42))
+			_Toon.sphere(parent, 0.04, color.darkened(0.3), Vector3(0, 0.98, -0.42))
 		2: # Schnurrbart
 			for side in [-1, 1]:
-				var half := Toon.sphere(parent, 0.08, Color(0.25, 0.15, 0.08), Vector3(0.08 * side, 1.12, -0.38))
+				var half := _Toon.sphere(parent, 0.08, Color(0.25, 0.15, 0.08), Vector3(0.08 * side, 1.12, -0.38))
 				half.scale = Vector3(1.4, 0.5, 0.6)
 		3: # Schal
 			var scarf := TorusMesh.new()
 			scarf.inner_radius = 0.32
 			scarf.outer_radius = 0.45
-			Toon.mesh(parent, scarf, color, Vector3(0, 1.02, 0))
-			Toon.box(parent, Vector3(0.14, 0.4, 0.06), color, Vector3(0.18, 0.8, -0.4))
+			_Toon.mesh(parent, scarf, color, Vector3(0, 1.02, 0))
+			_Toon.box(parent, Vector3(0.14, 0.4, 0.06), color, Vector3(0.18, 0.8, -0.4))
 		4: # Namensschild
-			Toon.box(parent, Vector3(0.22, 0.1, 0.03), Color.WHITE, Vector3(-0.17, 0.95, -0.39))
-			Toon.box(parent, Vector3(0.18, 0.02, 0.031), color, Vector3(-0.17, 0.95, -0.395))
+			_Toon.box(parent, Vector3(0.22, 0.1, 0.03), Color.WHITE, Vector3(-0.17, 0.95, -0.39))
+			_Toon.box(parent, Vector3(0.18, 0.02, 0.031), color, Vector3(-0.17, 0.95, -0.395))

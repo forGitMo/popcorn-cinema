@@ -4,6 +4,11 @@ extends Node
 ## Im Koop hat der Host die Wahrheit: Nur er ändert Geld und Upgrades und
 ## schickt den neuen Stand an alle (`_sync_state`). Clients fragen per `request_buy` an.
 
+## Per preload statt über den globalen Klassennamen: Autoloads laden vor allem anderen,
+## und ein veralteter Klassen-Cache im .godot-Ordner darf den Start nicht verhindern.
+const _Upgrades := preload("res://scripts/upgrades.gd")
+const _Locations := preload("res://scripts/locations.gd")
+
 signal money_changed(new_amount: int)
 signal upgrades_changed
 ## Spiel geschafft (siehe `finale`).
@@ -66,7 +71,7 @@ func reset() -> void:
 
 ## Geld pro Popcorn im aktuellen Saal.
 func popcorn_value() -> int:
-	return Locations.HALLS[levels.hall].value
+	return _Locations.HALLS[levels.hall].value
 
 
 ## Nur auf dem Host aufrufen.
@@ -99,19 +104,19 @@ func spend(cost: int) -> bool:
 
 ## Werte der aktuellen Stufe einer Linie, z. B. current("tool").radius.
 func current(line: String) -> Dictionary:
-	return Upgrades.LINES[line][levels[line]]
+	return _Upgrades.LINES[line][levels[line]]
 
 
 ## Nächste Stufe oder leeres Dictionary, wenn alles gekauft ist.
 func next_upgrade(line: String) -> Dictionary:
-	var stages: Array = Upgrades.LINES[line]
+	var stages: Array = _Upgrades.LINES[line]
 	var nxt: int = levels[line] + 1
 	return stages[nxt] if nxt < stages.size() else {}
 
 
 ## Nur auf dem Host. Clients nehmen `request_buy`.
 func buy(line: String) -> bool:
-	if not Upgrades.LINE_ORDER.has(line):
+	if not _Upgrades.LINE_ORDER.has(line):
 		return false
 	var nxt := next_upgrade(line)
 	if nxt.is_empty() or not spend(nxt.cost):
@@ -160,7 +165,7 @@ func _server_start_shift() -> void:
 ## Nur auf dem Host: Saal ist sauber → nächster Saal freigeschaltet (oder nach dem
 ## letzten das Ende), und alle gehen zurück in den Mitarbeiterraum.
 func advance_hall() -> void:
-	if Locations.is_last(levels.hall):
+	if _Locations.is_last(levels.hall):
 		finale = Finale.DONE
 		finale_changed.emit()
 	else:
@@ -200,7 +205,7 @@ func from_dict(data: Dictionary) -> void:
 	money = int(data.get("money", 0))
 	var saved_levels: Dictionary = data.get("levels", {})
 	for line in levels:
-		var max_level: int = Upgrades.LINES[line].size() - 1
+		var max_level: int = _Upgrades.LINES[line].size() - 1
 		levels[line] = clampi(int(saved_levels.get(line, 0)), 0, max_level)
 	total_popcorn = int(data.get("total_popcorn", 0))
 	play_time = float(data.get("play_time", 0.0))

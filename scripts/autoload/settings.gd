@@ -1,6 +1,10 @@
 extends Node
 ## Spieler-Einstellungen (Autoload "Settings"), gespeichert in user://settings.cfg.
 
+## Per preload statt über den globalen Klassennamen: Autoloads laden vor allem anderen,
+## und ein veralteter Klassen-Cache im .godot-Ordner darf den Start nicht verhindern.
+const _Appearance := preload("res://scripts/appearance.gd")
+
 signal changed
 
 const PATH := "user://settings.cfg"
@@ -47,4 +51,4 @@ func load_settings() -> void:
 	fullscreen = cfg.get_value("video", "fullscreen", false)
 	vsync = cfg.get_value("video", "vsync", true)
 	var saved = cfg.get_value("character", "appearance", {})
-	appearance = Appearance.sanitize(saved) if saved is Dictionary and not saved.is_empty() else {}
+	appearance = _Appearance.sanitize(saved) if saved is Dictionary and not saved.is_empty() else {}
