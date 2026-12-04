@@ -1,9 +1,9 @@
 extends Node
 ## Netzwerk (Autoload "Net").
 ##
-## Modell: Der Host ist der Server und hat die Wahrheit über Popcorn, Geld und Upgrades.
-## Jeder Spieler steuert seine eigene Figur und schickt Aktionen (aufheben, werfen,
-## ausleeren, kaufen) als Anfrage an den Host.
+## Modell: Der Host ist der Server und hat die Wahrheit über Wäsche, Maschinen, Geld und Upgrades.
+## Jeder Spieler steuert seine eigene Figur und schickt Aktionen (nehmen, ablegen,
+## arbeiten, bauen, kaufen) als Anfrage an den Host.
 ##
 ## Transport: Heute ENet (LAN/IP). Für Steam wird später nur `_create_host_peer` /
 ## `_create_client_peer` um einen Steam-Peer ergänzt (z. B. GodotSteam mit

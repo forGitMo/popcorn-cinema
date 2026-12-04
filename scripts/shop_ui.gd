@@ -1,4 +1,3 @@
-class_name ShopUI
 extends CanvasLayer
 ## Upgrade-Shop: eine Zeile pro Upgrade-Linie mit Kaufen-Knopf.
 
@@ -12,7 +11,7 @@ var _rows := {}
 var _panel: PanelContainer
 var _money_label: Label
 var _title: Label
-## Welche Upgrade-Linien gerade angezeigt werden (Theke oder Fabrik-Pult).
+## Welche Upgrade-Linien gerade angezeigt werden.
 var _lines: Array = _Upgrades.LINE_ORDER
 
 
@@ -31,8 +30,8 @@ func _ready() -> void:
 
 	_panel = PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.18, 0.1, 0.22)
-	style.border_color = Color(1.0, 0.8, 0.2)
+	style.bg_color = Color(0.1, 0.18, 0.28)
+	style.border_color = Color(0.45, 0.8, 1.0)
 	style.set_border_width_all(4)
 	style.set_corner_radius_all(18)
 	style.set_content_margin_all(28)
@@ -40,23 +39,23 @@ func _ready() -> void:
 	center.add_child(_panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 18)
+	vbox.add_theme_constant_override("separation", 12)
 	_panel.add_child(vbox)
-	_title = _label("Kino-Shop", 48, Color(1.0, 0.85, 0.2))
+	_title = _label("Büro: Upgrades", 48, Color(1.0, 0.85, 0.2))
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_title)
 	_money_label = _label("", 30, Color.WHITE)
 	_money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_money_label)
 
-	for line in _Upgrades.LINE_ORDER + _Upgrades.FACTORY_ORDER:
+	for line in _Upgrades.LINE_ORDER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 24)
 		var info := VBoxContainer.new()
-		info.custom_minimum_size.x = 620
+		info.custom_minimum_size.x = 700
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var head := _label("", 30, Color.WHITE)
-		var desc := _label("", 22, Color(0.85, 0.85, 0.9))
+		var head := _label("", 28, Color.WHITE)
+		var desc := _label("", 20, Color(0.85, 0.85, 0.9))
 		info.add_child(head)
 		info.add_child(desc)
 		row.add_child(info)
@@ -91,7 +90,7 @@ func _on_money_changed(_amount: int) -> void:
 	_refresh()
 
 
-func open_shop(lines: Array = _Upgrades.LINE_ORDER, title := "Kino-Shop") -> void:
+func open_shop(lines: Array = _Upgrades.LINE_ORDER, title := "Büro: Upgrades") -> void:
 	_lines = lines
 	_title.text = title
 	for line in _rows:

@@ -5,7 +5,7 @@ Stand: Dezember 2026. Was Claude vorbereiten konnte, ist abgehakt. Alles mit
 
 ## 1. Vorher entscheiden
 
-- [ ] **(Moritz)** Endgültiger Spielname (Arbeitstitel: „Popcorn Cinema“). Vorher prüfen, ob der Name auf Steam und als Marke frei ist.
+- [ ] **(Moritz)** Endgültiger Spielname (Arbeitstitel: „Wäscherei-Imperium“). Vorher prüfen, ob der Name auf Steam und als Marke frei ist.
 - [ ] **(Moritz)** Preis (Koop-Incremental-Spiele liegen oft bei 5 bis 15 €) oder kostenlos.
 - [ ] **(Moritz)** Early Access oder Vollversion.
 
@@ -28,8 +28,8 @@ Stand: Dezember 2026. Was Claude vorbereiten konnte, ist abgehakt. Alles mit
   oder dem [Steam Multiplayer Peer von expressobits](https://github.com/expressobits/steam-multiplayer-peer).
 - [ ] Menü: „Koop hosten“ legt eine Steam-Lobby an, Freunde treten über das Steam-Overlay bei.
 - [ ] `steam_appid.txt` mit der App-ID (nur zum lokalen Testen, nicht ausliefern).
-- [ ] Optional: Errungenschaften (Ideen: erster Eimer, erster Staubsauger, erste Drohne,
-  jedes Kino erreicht, Gala-Premiere geschafft, 10.000 Popcorn weggeräumt),
+- [ ] Optional: Errungenschaften (Ideen: erste Waschmaschine, erstes Förderband,
+  Großwäscherei erreicht, 10.000 Stück gewaschen, Abschluss-Video gesehen),
   Steam Cloud für `user://savegame.json`.
 
 ## 4. Builds
@@ -55,7 +55,7 @@ gegenprüfen, Valve ändert sie gelegentlich):
 
 ## 6. Bevor es rausgeht
 
-- [ ] Echte Grafik statt Platzhalterformen (Figuren, Sitze, Popcorn, Säle)
+- [ ] Echte Grafik statt Platzhalterformen (Figuren, Maschinen, Wäsche, Gebäude)
 - [ ] Echte Sounds und Musik statt der erzeugten Pieptöne in `scripts/autoload/sfx.gd`
 - [ ] Balancing anspielen (Ziel: 1,5 bis 2,5 h bis zur Gala-Premiere)
 - [ ] Koop über das Internet mit Freunden testen (nach Steam-Einbau)

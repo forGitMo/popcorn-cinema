@@ -1,4 +1,3 @@
-class_name Wardrobe
 extends StaticBody3D
 ## Garderobe im Mitarbeiterraum: Spiegel mit Kleiderstange. E öffnet den Charakter-Editor.
 

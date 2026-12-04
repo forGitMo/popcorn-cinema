@@ -2,7 +2,7 @@ extends Node
 ## Soundeffekte (Autoload "Sfx"). Noch ohne Audiodateien: Die Töne werden beim Start
 ## aus einfachen Wellenformen erzeugt (Platzhalter, bis echte Sounds kommen).
 ##   Sfx.play("pop")                  # überall hörbar
-##   Sfx.play("pay", global_position)  # räumlich, an einer Stelle im Saal
+##   Sfx.play("pay", global_position)  # räumlich, an einer Stelle in der Wäscherei
 
 const RATE := 22050
 
@@ -17,11 +17,15 @@ func _ready() -> void:
 	_streams["buy"] = _make([[523.0, 523.0, 0.08], [659.0, 659.0, 0.08], [784.0, 784.0, 0.08], [1047.0, 1047.0, 0.18]], 0.35, 0.0)
 	_streams["deny"] = _make([[200.0, 150.0, 0.15]], 0.3, 0.0)
 	_streams["move"] = _make([[392.0, 392.0, 0.1], [523.0, 523.0, 0.1], [659.0, 659.0, 0.1], [784.0, 784.0, 0.1], [1047.0, 1047.0, 0.3]], 0.35, 0.0)
+	_streams["scrub"] = _make([[900.0, 700.0, 0.08]], 0.15, 0.85)
+	_streams["splash"] = _make([[400.0, 150.0, 0.4]], 0.35, 0.8)
+	_streams["thud"] = _make([[110.0, 45.0, 0.5]], 0.6, 0.2)
+	_streams["spin"] = _make([[150.0, 600.0, 1.5], [600.0, 600.0, 1.5], [600.0, 200.0, 1.5]], 0.25, 0.3)
 	_streams["fanfare"] = _make([[523.0, 523.0, 0.15], [523.0, 523.0, 0.1], [523.0, 523.0, 0.1], [784.0, 784.0, 0.5], [659.0, 659.0, 0.15], [784.0, 784.0, 0.6]], 0.4, 0.0)
 
 
-## Spielt einen Effekt. Derselbe Effekt höchstens alle 40 ms, damit z. B. der
-## Staubsauger nicht zum Dauerrauschen wird.
+## Spielt einen Effekt. Derselbe Effekt höchstens alle 40 ms, damit z. B. das
+## Schrubben nicht zum Dauerrauschen wird.
 func play(sound: String, at = null) -> void:
 	if not _streams.has(sound) or DisplayServer.get_name() == "headless":
 		return

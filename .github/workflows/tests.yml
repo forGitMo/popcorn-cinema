@@ -23,5 +23,5 @@ jobs:
         run: timeout 120 ./godot --headless --import || true
       - name: Tests
         run: GODOT="$PWD/godot" ./run_tests.sh
-      - name: Startprüfung (Start, Menü → Mitarbeiterraum → Saal)
+      - name: Startprüfung (Start, Menü → Waschsalon → Waschbecken)
         run: GODOT="$PWD/godot" GODOT_ARGS="--headless" ./tests/check_start.sh
