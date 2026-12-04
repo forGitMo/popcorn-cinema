@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Abspann nach dem Abschluss-Video: Statistik und die Wahl, weiterzuspielen oder aufzuhören.
 
+const UI := preload("res://scripts/ui_style.gd")
+
 signal continued
 
 var menu_action: Callable
@@ -16,13 +18,16 @@ func _ready() -> void:
 	add_child(bg)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.theme = UI.theme()
 	add_child(center)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size.x = 900
 	box.add_theme_constant_override("separation", 20)
 	center.add_child(box)
 
-	box.add_child(_label("Geschafft!", 96, Color(1.0, 0.85, 0.2)))
+	var big := UI.outlined("Geschafft!", 96, UI.GOLD, true)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(big)
 	box.add_child(_label("Vom Waschbecken im kleinen Waschsalon zum Wäscherei-Imperium:\nDie ganze Welt trägt jetzt saubere Klamotten.\n(Bis auf diese eine Socke.)", 30, Color.WHITE))
 	var minutes := int(GameState.play_time / 60.0)
 	box.add_child(_label("Wäschestücke zurückgegeben: %d\nVerdient: %d $\nSpielzeit: %d h %02d min\nTeam: %s" % [

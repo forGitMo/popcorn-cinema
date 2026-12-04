@@ -6,6 +6,7 @@ extends CanvasLayer
 # (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
 const _Appearance := preload("res://scripts/appearance.gd")
 const _Player := preload("res://scripts/player.gd")
+const UI := preload("res://scripts/ui_style.gd")
 
 signal closed
 
@@ -18,13 +19,8 @@ func _ready() -> void:
 	layer = 10
 	visible = false
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.18, 0.1, 0.22, 0.95)
-	style.border_color = Color(1.0, 0.8, 0.2)
-	style.set_border_width_all(4)
-	style.set_corner_radius_all(18)
-	style.set_content_margin_all(28)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.theme = UI.theme()
+	panel.add_theme_stylebox_override("panel", UI.panel(Color(0.07, 0.11, 0.19, 0.95), 22, UI.BORDER, 2, 28))
 	panel.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	panel.offset_left = 40
 	panel.offset_top = 40
@@ -35,7 +31,7 @@ func _ready() -> void:
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 16)
 	panel.add_child(vbox)
-	vbox.add_child(_label("Dein Charakter", 46, Color(1.0, 0.85, 0.2)))
+	vbox.add_child(_label("Dein Charakter", 44, UI.GOLD))
 	vbox.add_child(_label("So sieht dich dein Team beim Wäschewaschen.", 22, Color(0.85, 0.85, 0.9)))
 
 	for key in _Appearance.ORDER:

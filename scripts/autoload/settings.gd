@@ -13,6 +13,8 @@ var mouse_sensitivity := 1.0
 var master_volume := 0.8
 var fullscreen := false
 var vsync := true
+## Steuerungs-Übersicht im HUD (H schaltet um).
+var show_help := true
 ## Aussehen der eigenen Figur (siehe Appearance). Leer = noch nie gestaltet.
 var appearance := {}
 
@@ -37,6 +39,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "master_volume", master_volume)
 	cfg.set_value("video", "fullscreen", fullscreen)
 	cfg.set_value("video", "vsync", vsync)
+	cfg.set_value("ui", "show_help", show_help)
 	if not appearance.is_empty():
 		cfg.set_value("character", "appearance", appearance)
 	cfg.save(PATH)
@@ -50,5 +53,6 @@ func load_settings() -> void:
 	master_volume = clampf(cfg.get_value("audio", "master_volume", 0.8), 0.0, 1.0)
 	fullscreen = cfg.get_value("video", "fullscreen", false)
 	vsync = cfg.get_value("video", "vsync", true)
+	show_help = cfg.get_value("ui", "show_help", true)
 	var saved = cfg.get_value("character", "appearance", {})
 	appearance = _Appearance.sanitize(saved) if saved is Dictionary and not saved.is_empty() else {}

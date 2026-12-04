@@ -2,9 +2,11 @@ extends CharacterBody3D
 ## Spielfigur in der Ich-Perspektive (First Person). Die eigene Figur sieht man nur
 ## als Hände mit Wäsche (und später Korb oder Wagen), Mitspieler sieht man komplett.
 ##
-## E: Wäsche in die Station unter dem Fadenkreuz legen (oder herausnehmen), an der
-##    Ausgabe verkaufen, im Büro einkaufen, an der Garderobe das Aussehen ändern.
-## Rechtsklick: herausnehmen. Linksklick halten: Handarbeit (schrubben, bügeln, falten).
+## E: Station unter dem Fadenkreuz benutzen: Fertiges herausnehmen und Neues hineinlegen
+##    in einem Zug (klappt auch mit vollen Händen), an der Ausgabe verkaufen, im Büro
+##    einkaufen, an der Garderobe das Aussehen ändern.
+## Q: ein Stück zurücklegen. Rechtsklick: herausnehmen.
+## Linksklick halten: Handarbeit (schrubben, bügeln, falten).
 ##
 ## Koop: Der Knoten heißt wie die Peer-ID seines Spielers. Dieser Spieler steuert
 ## Bewegung und Blickrichtung (MoveSync). Alles, was zählt (nehmen, ablegen, arbeiten),
@@ -21,8 +23,9 @@ const _Toon := preload("res://scripts/toon.gd")
 const _Wardrobe := preload("res://scripts/wardrobe.gd")
 
 signal carried_changed(items: PackedInt32Array, capacity: int)
-## Text für den Hinweis unten in der Mitte ("" = nichts in der Nähe).
-signal interact_hint_changed(text: String)
+## Hinweis unten in der Mitte: {"title", "status", "actions": [[taste, text, möglich]],
+## "warn"}. Leeres Dictionary = nichts in der Nähe.
+signal interact_hint_changed(hint: Dictionary)
 signal shop_requested(lines: Array, title: String)
 signal wardrobe_requested
 signal pause_requested
@@ -76,7 +79,10 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _target := Vector2i.ZERO
 var _has_target := false
 var _hint_timer := 0.0
-var _hint := ""
+var _hint := {}
+## Rahmen am Boden um das Feld unter dem Fadenkreuz (nur lokal).
+var _marker: MeshInstance3D
+var _marker_mat: StandardMaterial3D
 
 var _camera_pivot: Node3D
 var camera: Camera3D
@@ -128,6 +134,7 @@ func _ready() -> void:
 		_gear.reparent(_camera_pivot, false)
 		_gear.position = VIEWMODEL_OFFSET
 		camera.current = true
+		_build_marker()
 	else:
 		_build_name_tag()
 	_last_pos = global_position
@@ -335,6 +342,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		interact()
 	elif event.is_action_pressed("take") and not building:
 		take_target()
+	elif event.is_action_pressed("drop") and not building:
+		drop_target()
 
 
 func _physics_process(delta: float) -> void:
@@ -367,8 +376,9 @@ func _physics_process(delta: float) -> void:
 	_update_near()
 	_hint_timer -= delta
 	if _hint_timer <= 0.0:
-		_hint_timer = 0.15
+		_hint_timer = 0.1
 		_refresh_hint()
+	_update_marker()
 
 
 func _factory() -> _Factory:
@@ -396,6 +406,26 @@ func _update_target() -> void:
 		if t > 0.0 and t <= REACH + 0.6:
 			_target = _Factory.cell_at(factory.to_local(from + ray * t))
 			_has_target = factory.buildings.has(_target)
+			if _has_target:
+				return
+	# Großzügig: die nächste Station in Blickrichtung (man muss nicht genau zielen).
+	var best := INF
+	var look := Vector2(ray.x, ray.z).normalized()
+	var me := factory.to_local(global_position)
+	for cell in factory.buildings:
+		var c := _Factory.cell_center(cell)
+		var d := Vector2(c.x - me.x, c.z - me.z)
+		var dist := d.length()
+		if dist > 2.0 or dist < 0.05:
+			continue
+		var dot := d.normalized().dot(look)
+		if dot < 0.55:
+			continue
+		var score := dist - dot
+		if score < best:
+			best = score
+			_target = cell
+			_has_target = true
 
 
 ## Feld unter dem Fadenkreuz (oder null). Für Tests und das HUD.
@@ -424,6 +454,15 @@ func use_target() -> bool:
 		return false
 	Sfx.play("pop")
 	_server_use.rpc_id(1, _target)
+	return true
+
+
+## Q: ein Stück zurücklegen (z. B. schmutzige Wäsche zurück in die Annahme).
+func drop_target() -> bool:
+	if not _has_target or carried.is_empty():
+		return false
+	Sfx.play("pop")
+	_server_drop.rpc_id(1, _target)
 	return true
 
 
@@ -461,20 +500,20 @@ func _in_reach(cell: Vector2i) -> bool:
 func _server_use(cell: Vector2i) -> void:
 	if not _sender_is_owner() or not _in_reach(cell):
 		return
-	var factory := _factory()
-	var items := carried.duplicate()
-	var put := false
-	# So viel hineinlegen, wie passt (an der Ausgabe: alles Verkaufbare).
-	while true:
-		var i := factory.player_put(cell, items)
-		if i < 0:
-			break
-		items.remove_at(i)
-		put = true
-	if put:
+	var items := _factory().player_use(cell, carried, capacity)
+	if items != carried:
 		carried = items
-	else:
-		_take(cell)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_drop(cell: Vector2i) -> void:
+	if not _sender_is_owner() or not _in_reach(cell):
+		return
+	var i := _factory().player_drop(cell, carried)
+	if i >= 0:
+		var items := carried.duplicate()
+		items.remove_at(i)
+		carried = items
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -541,16 +580,82 @@ func _update_near() -> void:
 
 
 func _refresh_hint() -> void:
-	var hint := ""
-	if _near is _ShopCounter:
-		hint = "E: %s" % _near.shop_title
+	var hint := {}
+	if building:
+		hint = {}
+	elif _near is _ShopCounter:
+		hint = {"title": _near.shop_title, "status": "Upgrades und Maschinen kaufen", "actions": [["E", "Büro öffnen", true]], "warn": ""}
 	elif _near is _Wardrobe:
-		hint = "E: Charakter anpassen"
+		hint = {"title": "Garderobe", "status": "Hut, Farbe, Augen …", "actions": [["E", "Charakter anpassen", true]], "warn": ""}
 	elif _has_target and _factory():
-		hint = _factory().describe_use(_target, carried, capacity - carried.size())
+		hint = _factory().describe_use(_target, carried, capacity)
 	if hint != _hint:
 		_hint = hint
 		interact_hint_changed.emit(hint)
+
+
+## Aktueller Hinweis (für Tests).
+func current_hint() -> Dictionary:
+	return _hint
+
+
+func _build_marker() -> void:
+	_marker = MeshInstance3D.new()
+	_marker.name = "TargetMarker"
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(1.0, 1.0)
+	_marker.mesh = mesh
+	_marker_mat = StandardMaterial3D.new()
+	_marker_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_marker_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_marker_mat.albedo_texture = _marker_texture()
+	_marker_mat.no_depth_test = false
+	_marker_mat.render_priority = 1
+	_marker.material_override = _marker_mat
+	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marker.top_level = true
+	_marker.visible = false
+	add_child(_marker)
+
+
+## Rahmen mit runden Ecken (weiß, wird per albedo_color eingefärbt).
+static func _marker_texture() -> Texture2D:
+	var size := 64
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var d := mini(mini(x, y), mini(size - 1 - x, size - 1 - y))
+			var a := 0.0
+			if d < 5:
+				a = 1.0
+			elif d < 9:
+				a = 0.25
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return ImageTexture.create_from_image(img)
+
+
+func _update_marker() -> void:
+	if _marker == null:
+		return
+	var factory := _factory()
+	var show := _has_target and factory != null and input_enabled and not building and _near == null
+	_marker.visible = show
+	if not show:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var pos := factory.to_global(_Factory.cell_center(_target))
+	_marker.global_position = pos + Vector3(0, 0.03, 0)
+	_marker.global_rotation = factory.global_rotation
+	var s := 0.98 + 0.03 * sin(t * 6.0)
+	_marker.scale = Vector3(s, 1, s)
+	var ok := false
+	for a in _hint.get("actions", []):
+		if a[2]:
+			ok = true
+	var col := Color(0.45, 1.0, 0.55, 0.9) if ok else Color(1.0, 0.85, 0.35, 0.75)
+	if _hint.get("warn", "") != "" and not ok:
+		col = Color(1.0, 0.45, 0.4, 0.8)
+	_marker_mat.albedo_color = col
 
 
 func _update_carry_visual() -> void:

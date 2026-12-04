@@ -91,6 +91,32 @@ func _run() -> void:
 	_check(GameState.money > 0 and GameState.items_sold == 1, "Ausgabe zahlt (%d $)" % GameState.money)
 	_check(player.carried.size() == 1, "Schmutziges Stück bleibt in der Hand")
 
+	# Fehler aus dem Spieltest: Hände voll mit Schmutzigem, im Becken liegt Fertiges.
+	# E tauscht: Fertiges heraus, Schmutziges hinein.
+	var dirty := _Laundry.code(0, _Laundry.State.DIRTY)
+	player.carried = PackedInt32Array([dirty, dirty])
+	factory.buildings[SINK].items = [[_Laundry.code(1, _Laundry.State.WASHED), 1.0]]
+	_stand_near(player, factory, SINK)
+	player.aim_at(SINK)
+	player._refresh_hint()
+	var hint: Dictionary = player.current_hint()
+	_check(hint.get("title", "") == "Waschbecken" and hint.actions.any(func(a): return a[2] and "fertig" in a[1]), "Hinweis zeigt: Fertiges herausnehmen geht auch mit vollen Händen")
+	player.use_target()
+	var states := Array(player.carried).map(func(c): return _Laundry.state_of(c))
+	_check(player.carried.size() == 2 and states.has(_Laundry.State.WASHED) and states.has(_Laundry.State.DIRTY), "Mit vollen Händen: E tauscht (Gewaschenes genommen)")
+	_check(factory.buildings[SINK].items.size() == 1 and _Laundry.state_of(factory.buildings[SINK].items[0][0]) == _Laundry.State.DIRTY, "Schmutziges liegt jetzt im Becken")
+	# Q legt Schmutziges zurück in die Annahme.
+	factory.buildings[INTAKE].items.clear()
+	var waiting: int = factory.buildings[INTAKE].items.size()
+	_stand_near(player, factory, INTAKE)
+	player.aim_at(INTAKE)
+	player.drop_target()
+	_check(player.carried.size() == 1 and factory.buildings[INTAKE].items.size() == waiting + 1, "Q legt schmutzige Wäsche zurück in die Annahme")
+	player.aim_at(OUTPUT)
+	_stand_near(player, factory, OUTPUT)
+	player.use_target()
+	_check(player.carried.is_empty(), "Gewaschenes an der Ausgabe abgegeben")
+
 	# Upgrade kaufen
 	GameState.add_money(100)
 	GameState.request_buy("korb")
