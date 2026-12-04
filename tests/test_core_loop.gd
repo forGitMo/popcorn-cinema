@@ -22,9 +22,9 @@ func _run() -> void:
 
 	# Spielstart im Mitarbeiterraum.
 	_check(main.location is StaffRoom and main.hall == null, "Spiel startet im Mitarbeiterraum")
-	var door: ShiftDoor = main.location.get_node("ShiftDoor")
+	var door: ZoneDoor = main.location.get_node("Door")
 	var wardrobe: Wardrobe = main.location.get_node("Wardrobe")
-	_check(door != null and wardrobe != null and get_tree().get_nodes_in_group("shop").size() == 1, "Tür, Garderobe und Shop sind da")
+	_check(door != null and wardrobe != null and main.location.has_node("Shop"), "Tür, Garderobe und Shop sind da")
 
 	# Charakter-Editor an der Garderobe.
 	var opened := [false]
@@ -46,14 +46,21 @@ func _run() -> void:
 	_check(Settings.appearance == player.appearance, "Aussehen wird gemerkt")
 	_check(Appearance.sanitize({"hat": 99, "eyes": -3}).hat == Appearance.OPTIONS.hat.size() - 1, "Ungültiges Aussehen wird repariert")
 
-	# Durch die Tür in den Saal.
-	player.global_position = door.global_position + Vector3(0, 0.1, 1.5)
+	# Durch die Tür ins Foyer und von dort in einen Saal nach Wahl.
+	player.global_position = door.arrival_point()
 	await _physics_frames(3)
+	player.interact()
+	await _frames(5)
+	_check(main.location is Lobby and player.zone == Locations.LOBBY, "Tür führt ins Foyer")
+	_check(get_tree().get_nodes_in_group("zone_door").filter(func(d): return d.home_zone == Locations.LOBBY and d.target_zone >= 0).size() == Locations.HALLS.size(), "Im Foyer gibt es eine Tür zu jedem Saal")
+	player.global_position = main.lobby.door_to(0).arrival_point()
+	await _physics_frames(3)
+	_check(player._near is ZoneDoor and player._near.target_zone == 0, "Spieler steht vor der Tür zu Saal 1")
 	player.interact()
 	await _frames(10)
 	var hall: Hall = main.hall
-	_check(hall != null and not GameState.in_staff_room, "Tür führt in den ersten Saal")
-	_check(player.global_position.distance_to(hall.player_spawn_point()) < 4.0, "Spieler steht im Saal")
+	_check(hall != null and hall.location_index == 0 and GameState.active_halls == [0], "Tür führt in Saal 1, nur er ist geladen")
+	_check(player.zone == 0 and player.global_position.distance_to(hall.arrival_point(Locations.LOBBY)) < 2.0, "Spieler steht im Saal am Ausgang")
 
 	_check(hall.popcorn_count() >= 150, "Saal ist voller Popcorn (%d)" % hall.popcorn_count())
 	var on_seats := get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y > 0.5).size()

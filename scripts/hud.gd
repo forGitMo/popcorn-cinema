@@ -7,6 +7,8 @@ var _carry_label: Label
 var _context_label: Label
 var _location_label: Label
 var _banner: Label
+var _player: Player
+var _zone := Locations.STAFF
 var _progress: ProgressBar
 var _progress_label: Label
 
@@ -79,12 +81,14 @@ func _ready() -> void:
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.upgrades_changed.connect(_refresh_info)
 	GameState.hall_progress_changed.connect(_refresh_progress)
+	GameState.hall_cleaned.connect(_on_hall_cleaned)
 	_on_money_changed(GameState.money)
 	_refresh_info()
 	_refresh_progress()
 
 
 func bind_player(player: Player) -> void:
+	_player = player
 	player.carried_changed.connect(_on_carried_changed)
 	player.interact_hint_changed.connect(_on_interact_hint_changed)
 	_on_carried_changed(player.carried, player.hand_capacity)
@@ -114,25 +118,43 @@ func _on_interact_hint_changed(text: String) -> void:
 	_context_label.text = text
 
 
+func _process(_delta: float) -> void:
+	# Ort der eigenen Figur kann sich jederzeit ändern (Türen).
+	var zone := _player.zone if _player else Locations.STAFF
+	if zone != _zone:
+		_zone = zone
+		_refresh_info()
+		_refresh_progress()
+
+
 func _refresh_info() -> void:
-	_location_label.text = "%s  ·  %d $ pro Popcorn" % [Locations.hall_title(GameState.levels.hall), GameState.popcorn_value()]
+	if _zone >= 0:
+		_location_label.text = "%s  ·  %d $ pro Popcorn" % [Locations.hall_title(_zone), GameState.popcorn_value(_zone)]
+	else:
+		_location_label.text = "%s  ·  Säle sauber: %d / %d" % [Locations.zone_name(_zone), GameState.halls_clean.size(), Locations.HALLS.size()]
 
 
 func _refresh_progress() -> void:
-	var total := maxi(GameState.hall_total, 1)
-	var cleaned := GameState.hall_total - GameState.hall_remaining
-	_progress.max_value = total
-	_progress.value = cleaned
-	_progress.visible = GameState.hall_total > 0
+	var p: Array = GameState.hall_progress.get(_zone, [])
+	_progress.visible = _zone >= 0 and p.size() == 2 and p[1] > 0
 	_progress_label.visible = _progress.visible
-	_progress_label.text = "Noch %d Popcorn im Saal" % GameState.hall_remaining
-	if GameState.hall_cleared and not _banner.visible:
-		_banner.text = "Saal sauber!" if not Locations.is_last(GameState.levels.hall) else "Alles sauber!"
-		_banner.visible = true
-		_banner.scale = Vector2.ONE * 0.3
-		_banner.pivot_offset = _banner.size / 2.0
-		var tween := _banner.create_tween()
-		tween.tween_property(_banner, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		Sfx.play("move")
-	elif not GameState.hall_cleared:
-		_banner.visible = false
+	if _progress.visible:
+		_progress.max_value = p[1]
+		_progress.value = p[1] - p[0]
+		_progress_label.text = "Saal sauber!" if GameState.is_hall_clean(_zone) else "Noch %d Popcorn im Saal" % p[0]
+	if _zone < 0:
+		_refresh_info()
+
+
+func _on_hall_cleaned(index: int) -> void:
+	_banner.text = "Saal sauber!" if index == _zone else "%s ist sauber!" % Locations.HALLS[index].hall
+	if GameState.halls_clean.size() >= Locations.HALLS.size():
+		_banner.text = "Alles sauber!"
+	_banner.visible = true
+	_banner.scale = Vector2.ONE * 0.3
+	_banner.pivot_offset = _banner.size / 2.0
+	var tween := _banner.create_tween()
+	tween.tween_property(_banner, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(2.5)
+	tween.tween_callback(func(): _banner.visible = false)
+	Sfx.play("move")

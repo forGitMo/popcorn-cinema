@@ -12,8 +12,8 @@
 - **Core Loop:** Popcorn aufsammeln → in den Mülleimer werfen → Geld → Upgrades
 - **Upgrades:** bloße Hände → Eimer → Besen → Staubsauger → gigantische Sauger → Drohnen …
 - **Perspektive:** Ich-Perspektive (First Person)
-- **Level:** Jeder Saal startet randvoll mit Popcorn. Ist er leer, geht es über den
-  Mitarbeiterraum in den nächsten, größeren Saal, danach in immer größere Kinos.
+- **Open World:** Vom Foyer führen Türen in alle neun Säle der drei Kinos. Man sucht
+  sich selbst aus, wo man putzt; jeder Saal merkt sich, wie weit er schon sauber ist.
 - **Charakter:** eigener Look (Farbe, Hut, Augen, Extra) im Mitarbeiterraum
 - **Ende:** Das Spiel hat ein echtes Ende, es ist kein endloses Idle-Game.
 
@@ -43,20 +43,22 @@ Details zur Technik und zum späteren Steam-Anschluss: [docs/multiplayer.md](doc
 | Leertaste | springen |
 | Linksklick halten | Popcorn in der Nähe aufsammeln und den Boden fegen (Hände fassen 5) |
 | Rechtsklick (halten) | Popcorn dorthin werfen, wo das Fadenkreuz hinzeigt |
-| E | am Mülleimer ausleeren, an der Popcorn-Theke den Shop öffnen, im Mitarbeiterraum an der Garderobe den Charakter ändern oder durch die Tür in den Saal gehen |
+| E | am Mülleimer ausleeren, an der Popcorn-Theke den Shop öffnen, im Mitarbeiterraum an der Garderobe den Charakter ändern oder durch eine Tür gehen (Foyer, Säle) |
 | Esc | Pausenmenü: Einstellungen (Maus, Lautstärke, Vollbild) und zurück ins Menü |
 
 Jedes Popcorn im Mülleimer bringt 1 $. Treffer per Wurf zählen genauso.
 
 ## Fortschritt
 
-Jedes Spiel startet im Mitarbeiterraum. Durch die Tür geht es in den nächsten Saal, der
-randvoll mit Popcorn ist: Der ganze Boden ist bedeckt, beim Fegen entstehen Bahnen. Ist alles weggeräumt, geht es zurück in den Mitarbeiterraum und
-dann in den nächsten, größeren Saal. Drei Kinos mit je drei Sälen; ist der letzte sauber,
-ist das Spiel geschafft. Im Shop gibt es Werkzeuge (bis zum Riesensauger), Behälter (bis
+Jedes Spiel startet im Mitarbeiterraum. Durch die Tür geht es ins Foyer, von dort in
+jeden der neun Säle (drei Kinos mit je drei Sälen). Jeder Saal ist anfangs randvoll mit
+Popcorn: Der ganze Boden ist bedeckt, beim Fegen entstehen Bahnen. Größere Säle bringen
+mehr Geld pro Popcorn. Wer einen Saal verlässt, findet ihn später genau so wieder. Sind
+alle neun sauber, ist das Spiel geschafft. Im Shop gibt es Werkzeuge (bis zum Riesensauger), Behälter (bis
 zum Container-Rucksack), schnelleres Ausleeren und Putz-Drohnen. Der Spielstand wird
 automatisch gespeichert. Alles im Detail: [docs/progression.md](docs/progression.md).
 
+![Foyer mit Türen zu den Sälen](docs/img/foyer.png)
 ![Popcorn-Teppich](docs/img/popcorn-teppich.png)
 ![Fegen zieht Bahnen](docs/img/fegen.png)
 ![Ich-Perspektive im vollen Saal](docs/img/ich-perspektive.png)

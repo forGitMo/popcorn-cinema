@@ -4,9 +4,13 @@
 
 1. **Mitarbeiterraum:** Jedes Spiel startet hier. Beim Start öffnet sich der
    Charakter-Editor. Im Raum gibt es die Garderobe (Aussehen ändern), die Popcorn-Theke
-   (Shop) und die Tür „Zum Saal“.
-2. **Saal = Level:** Durch die Tür geht das ganze Team in den nächsten Saal. Er ist
-   randvoll mit Popcorn: Der ganze Boden ist ein Popcorn-Teppich, dazu liegen einzelne
+   (Shop) und die Tür „Zum Foyer“.
+2. **Foyer (Open World):** An der Nordwand führen neun Türen in die Säle der drei Kinos.
+   Auf jeder Tür steht, was ein Popcorn dort wert ist und wie viel noch liegt (oder
+   „SAUBER ✓“). Dazu gibt es einen Shop und die Kellertreppe (dort entsteht die
+   Popcorn-Fabrik). Jeder Spieler geht, wohin er will; im Koop können alle in
+   verschiedenen Sälen putzen.
+3. **Saal:** Jeder Saal ist anfangs randvoll mit Popcorn: Der ganze Boden ist ein Popcorn-Teppich, dazu liegen einzelne
    Stücke und Häufchen auf Boden, Sitzen und Bühne. Oben zeigt ein Balken, wie viel
    noch liegt. Es fällt nichts nach.
    - **Fegen:** Linksklick halten fegt dort, wo das Fadenkreuz auf den Boden zeigt, und
@@ -14,10 +18,11 @@
      Besen 0,55 m, Staubsauger 0,75 m, Industriesauger 1 m, Riesensauger 1,5 m (Radius).
      Gefegtes landet in Hand bzw. Behälter. Drohnen fegen den Teppich, wenn keine
      einzelnen Stücke mehr herumliegen.
-3. **Saal sauber:** Liegt nichts mehr herum und hat niemand mehr Popcorn in der Hand,
-   jubelt das Team („Saal sauber!“). Danach geht es zurück in den Mitarbeiterraum, der
-   nächste Saal ist dran.
-4. **Ende:** Ist der letzte Saal sauber, ist das Spiel geschafft: Abspann mit Statistik
+   Verlässt man einen Saal, wird er nach ein paar Sekunden ohne Spieler entladen; sein
+   Stand (Teppich, einzelne Stücke) wird gemerkt und beim nächsten Betreten wiederhergestellt.
+4. **Saal sauber:** Liegt nichts mehr herum und hat niemand im Saal Popcorn in der Hand,
+   gibt es „Saal sauber!“. Man bleibt im Saal und geht selbst weiter.
+5. **Ende:** Sind alle neun Säle sauber, ist das Spiel geschafft: Abspann mit Statistik
    (weggeräumtes Popcorn, Spielzeit, Team). Danach kann man weiterspielen.
 
 ## Säle
@@ -60,5 +65,6 @@ in `user://settings.cfg` gemerkt und im Koop an alle verteilt (`scripts/appearan
 
 Host bzw. Einzelspieler speichert automatisch (alle 20 Sekunden, nach jedem Kauf, nach
 jedem sauberen Saal, beim Beenden und beim Zurück ins Menü) nach `user://savegame.json`.
-Ein geladenes Spiel startet im Mitarbeiterraum, der angefangene Saal beginnt neu und voll.
+Ein geladenes Spiel startet im Mitarbeiterraum. Jeder Saal behält seinen Stand
+(gefegte Bahnen, einzelne Stücke, sauber ja/nein).
 Gäste speichern nichts; der Fortschritt gehört dem Host.

@@ -17,9 +17,9 @@ func _run() -> void:
 	var main: Node3D = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await _frames(10)
-	GameState.request_start_shift()
-	await _frames(5)
 	var player: Player = main.player
+	main.travel(player, 0)
+	await _frames(5)
 	var hall: Hall = main.hall
 
 	_check(player.hand_capacity == 5, "Start: Hände fassen 5")
@@ -72,7 +72,7 @@ func _run() -> void:
 	# Shop an der Theke öffnen.
 	var opened := [false]
 	player.shop_requested.connect(func(): opened[0] = true)
-	var shop: ShopKiosk = get_tree().get_nodes_in_group("shop")[0]
+	var shop: ShopKiosk = main.hall.get_node("Shop")
 	player.global_position = shop.global_position + Vector3(0, 0.1, -1.6)
 	await _physics_frames(3)
 	player.interact()
@@ -84,9 +84,11 @@ func _run() -> void:
 
 	# Mit dem Staubsauger viel auf einmal einsammeln.
 	player.carried = 0
-	player.global_position = Vector3(0, 0.1, 0)
+	var spot := Vector3(0, 0.1, 0)
+	player.global_position = hall.to_global(spot)
+	player.rotation = Vector3.ZERO
 	for i in 10:
-		hall.add_popcorn(player.global_position + Vector3(randf_range(-1.5, 1.5), 0.2, -1.0 - randf()))
+		hall.add_popcorn(spot + Vector3(randf_range(-1.5, 1.5), 0.2, -1.0 - randf()))
 	await _physics_frames(20)
 	var grabbed := 0
 	for i in 40:

@@ -88,7 +88,7 @@ func _physics_process(delta: float) -> void:
 
 ## Teppich fegen: zur nächsten vollen Stelle fliegen und dort saugen.
 func _sweep_carpet(delta: float) -> bool:
-	var hall := get_tree().get_first_node_in_group("hall") as Hall
+	var hall := _hall()
 	if hall == null:
 		return false
 	if _carpet_goal == Vector3.INF:
@@ -129,15 +129,24 @@ func _fly_to(goal: Vector3, delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-flat.x, -flat.z), delta * 8.0)
 
 
+## Der Saal, zu dem die Drohne gehört (sie hängt unter Hall/Drones).
+func _hall() -> Hall:
+	var p := get_parent()
+	return p.get_parent() as Hall if p else null
+
+
 ## Nächstes Popcorn, das noch keine andere Drohne anfliegt.
 func _find_popcorn() -> Popcorn:
 	var taken := {}
-	for d in get_tree().get_nodes_in_group("drone"):
+	var hall := _hall()
+	if hall == null:
+		return null
+	for d in hall.drones_root.get_children():
 		if d != self and d._target:
 			taken[d._target] = true
 	var best: Popcorn = null
 	var best_dist := INF
-	for p in get_tree().get_nodes_in_group("popcorn"):
+	for p in hall.popcorn_root.get_children():
 		if p.collected or taken.has(p):
 			continue
 		var dist := global_position.distance_squared_to(p.global_position)
@@ -150,7 +159,10 @@ func _find_popcorn() -> Popcorn:
 func _nearest_trash() -> TrashCan:
 	var best: TrashCan = null
 	var best_dist := INF
+	var hall := _hall()
 	for t in get_tree().get_nodes_in_group("trash_can"):
+		if hall and not hall.is_ancestor_of(t):
+			continue
 		var dist := global_position.distance_squared_to(t.global_position)
 		if dist < best_dist:
 			best_dist = dist

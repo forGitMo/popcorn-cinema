@@ -1,6 +1,8 @@
 extends Node3D
-## Spielszene: baut den Mitarbeiterraum bzw. den aktuellen Saal, spawnt die Spieler
-## (Host) und verbindet HUD, Shop und Charakter-Editor mit der eigenen Figur.
+## Spielszene, die Open World: Mitarbeiterraum und Foyer sind immer da, die Säle
+## werden geladen, sobald jemand hineingeht, und entladen, wenn alle draußen sind
+## (ihr Stand wird gemerkt). Spawnt die Spieler (Host) und verbindet HUD, Shop und
+## Charakter-Editor mit der eigenen Figur.
 ##
 ## Startet das Netzwerk selbst (Net.start), damit Clients die Szene schon geladen
 ## haben, bevor der Host ihnen Spieler und Popcorn schickt.
@@ -8,10 +10,21 @@ extends Node3D
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 const MENU_SCENE := "res://scenes/menu.tscn"
 
-## Der aktuelle Ort: StaffRoom oder Hall.
-var location: Node3D
-## Der aktuelle Saal (null im Mitarbeiterraum).
-var hall: Hall
+## So lange darf ein Saal leer stehen, bevor er entladen wird.
+const UNLOAD_AFTER := 3.0
+
+var staff_room: StaffRoom
+var lobby: Lobby
+## Geladene Säle: Index → Hall.
+var halls := {}
+## Ort der eigenen Figur: StaffRoom, Lobby oder Hall.
+var location: Node3D:
+	get:
+		return zone_node(player.zone) if player else staff_room
+## Saal der eigenen Figur (null außerhalb der Säle).
+var hall: Hall:
+	get:
+		return halls.get(player.zone) if player else null
 ## Die auf diesem Rechner gesteuerte Figur (null, bis sie gespawnt ist).
 var player: Player
 var shop_ui: ShopUI
@@ -24,7 +37,7 @@ var players_root: Node3D
 var _player_spawner: MultiplayerSpawner
 var _spawned_count := 0
 var _ending_shown := false
-var _location_key := []
+var _empty_time := {}
 
 
 func _ready() -> void:
@@ -43,9 +56,10 @@ func _ready() -> void:
 		GameState.reset()
 	_ending_shown = GameState.finale == GameState.Finale.DONE
 
-	_build_location()
-	GameState.upgrades_changed.connect(_on_location_maybe_changed)
-	GameState.location_changed.connect(_on_location_maybe_changed)
+	add_to_group("game")
+	GameState.before_save = snapshot_halls
+	_build_world()
+	GameState.world_changed.connect(_sync_halls)
 	GameState.finale_changed.connect(_on_finale_changed)
 
 	players_root = Node3D.new()
@@ -86,7 +100,7 @@ func _ready() -> void:
 func spawn_player(id: int, player_name: String) -> void:
 	if players_root.has_node(str(id)):
 		return
-	_player_spawner.spawn({"id": id, "name": player_name, "color": _spawned_count, "pos": location.player_spawn_point() + _spawn_offset(_spawned_count)})
+	_player_spawner.spawn({"id": id, "name": player_name, "color": _spawned_count, "pos": staff_room.player_spawn_point() + _spawn_offset(_spawned_count)})
 	_spawned_count += 1
 
 
@@ -94,39 +108,116 @@ func _spawn_offset(i: int) -> Vector3:
 	return Vector3((i % 3 - 1) * 1.5, 0, (i / 3) * 1.5)
 
 
-func _current_key() -> Array:
-	return [GameState.in_staff_room, GameState.levels.hall]
+func _build_world() -> void:
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.05, 0.03, 0.08)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.6, 0.52, 0.65)
+	e.ambient_light_energy = 0.95
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.glow_enabled = true
+	e.glow_intensity = 0.35
+	env.environment = e
+	add_child(env)
+	staff_room = StaffRoom.new()
+	staff_room.name = "StaffRoom"
+	staff_room.position = Locations.zone_origin(Locations.STAFF)
+	add_child(staff_room)
+	lobby = Lobby.new()
+	lobby.name = "Lobby"
+	lobby.position = Locations.zone_origin(Locations.LOBBY)
+	add_child(lobby)
+	_sync_halls()
 
 
-## Mitarbeiterraum oder Saal (neu) bauen. Läuft auf allen Rechnern gleich,
-## Popcorn und Drohnen schickt der Host.
-func _build_location() -> void:
-	if location:
-		remove_child(location)
-		location.queue_free()
-	hall = null
-	_location_key = _current_key()
-	if GameState.in_staff_room:
-		location = StaffRoom.new()
-		location.name = "StaffRoom"
-	else:
-		hall = Hall.new()
-		hall.setup(GameState.levels.hall)
-		hall.name = "Hall"
-		location = hall
-	add_child(location)
-	move_child(location, 0)
+func zone_node(zone: int) -> Node3D:
+	match zone:
+		Locations.STAFF:
+			return staff_room
+		Locations.LOBBY:
+			return lobby
+	return halls.get(zone)
 
 
-func _on_location_maybe_changed() -> void:
-	if location == null or _current_key() == _location_key:
+## Säle laden bzw. entladen, wie der Host es sagt (GameState.active_halls).
+func _sync_halls() -> void:
+	for i in halls.keys():
+		if not GameState.active_halls.has(i):
+			var h: Hall = halls[i]
+			halls.erase(i)
+			remove_child(h)
+			h.queue_free()
+	for i in GameState.active_halls:
+		_load_hall(i)
+
+
+func _load_hall(i: int) -> Hall:
+	if halls.has(i):
+		return halls[i]
+	var h := Hall.new()
+	h.setup(i)
+	h.name = "Hall%d" % i
+	h.position = Locations.zone_origin(i)
+	halls[i] = h
+	add_child(h)
+	return h
+
+
+## Nur auf dem Host: Figur `p` will durch eine Tür nach `target`.
+func travel(p: Player, target: int) -> void:
+	if target != Locations.STAFF and target != Locations.LOBBY and (target < 0 or target >= Locations.HALLS.size()):
 		return
-	Sfx.play("move")
-	_build_location()
-	# Jeder bringt seine eigene Figur an den neuen Ort.
-	if player:
-		player.global_position = location.player_spawn_point() + _spawn_offset(player.color_index)
-		player.velocity = Vector3.ZERO
+	var from := p.zone
+	if target >= 0:
+		_load_hall(target)
+		_empty_time.erase(target)
+		var list := GameState.active_halls.duplicate()
+		if not list.has(target):
+			list.append(target)
+		GameState.set_active_halls(list)
+	p.zone = target
+	var node := zone_node(target)
+	var pos: Vector3 = node.arrival_point(from) + _spawn_offset(p.color_index) * 0.5
+	var yaw := 0.0
+	if target == Locations.LOBBY:
+		yaw = 0.0 if from >= 0 else PI
+	p.teleport.rpc_id(p.get_multiplayer_authority(), pos, yaw)
+
+
+func _process(delta: float) -> void:
+	if not multiplayer.is_server() or players_root == null:
+		return
+	# Leere Säle nach kurzer Zeit entladen und ihren Stand merken.
+	var changed := false
+	var list := GameState.active_halls.duplicate()
+	for i in GameState.active_halls:
+		var occupied := false
+		for p in players_root.get_children():
+			if p.zone == i:
+				occupied = true
+				break
+		if occupied:
+			_empty_time.erase(i)
+			continue
+		_empty_time[i] = _empty_time.get(i, 0.0) + delta
+		if _empty_time[i] >= UNLOAD_AFTER and halls.has(i) and halls[i]._started:
+			GameState.hall_states[i] = halls[i].save_state()
+			list.erase(i)
+			_empty_time.erase(i)
+			changed = true
+	if changed:
+		GameState.set_active_halls(list)
+		GameState.save_game()
+
+
+## Nur auf dem Host: Stand der geladenen Säle für den Spielstand merken.
+func snapshot_halls() -> void:
+	if multiplayer.is_server():
+		for i in halls:
+			if halls[i]._started:
+				GameState.hall_states[i] = halls[i].save_state()
 
 
 func _on_finale_changed() -> void:
@@ -188,6 +279,7 @@ func _open_shop() -> void:
 
 func _back_to_menu(reason: String = "") -> void:
 	GameState.save_game()
+	GameState.before_save = Callable()
 	GameState.saving_enabled = false
 	Net.stop()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
