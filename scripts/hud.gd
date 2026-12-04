@@ -1,0 +1,73 @@
+class_name Hud
+extends CanvasLayer
+## Anzeige: Geld, Popcorn in der Hand, Fadenkreuz und Steuerungshinweise.
+
+var _money_label: Label
+var _carry_label: Label
+var _context_label: Label
+
+
+func _ready() -> void:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	_money_label = _label(root, 56, Color(1.0, 0.85, 0.2))
+	_money_label.position = Vector2(32, 20)
+	_carry_label = _label(root, 32, Color.WHITE)
+	_carry_label.position = Vector2(36, 100)
+
+	var crosshair := _label(root, 32, Color.WHITE)
+	crosshair.text = "+"
+	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+	_context_label = _label(root, 30, Color(0.6, 1.0, 0.6))
+	_context_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_context_label.offset_top = -140
+	_context_label.offset_bottom = -100
+	_context_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_context_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+
+	var help := _label(root, 20, Color(1, 1, 1, 0.8))
+	help.text = "WASD laufen · Maus umsehen · Leertaste springen · Linksklick halten: aufsammeln · Rechtsklick: werfen · E: am Mülleimer ausleeren · Esc: Maus freigeben"
+	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	help.offset_top = -50
+	help.offset_bottom = -20
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help.grow_horizontal = Control.GROW_DIRECTION_BOTH
+
+	GameState.money_changed.connect(_on_money_changed)
+	_on_money_changed(GameState.money)
+
+
+func bind_player(player: Player) -> void:
+	player.carried_changed.connect(_on_carried_changed)
+	player.near_trash_changed.connect(_on_near_trash_changed)
+	_on_carried_changed(player.carried, player.hand_capacity)
+
+
+func _label(parent: Control, size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", maxi(4, size / 6))
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+
+func _on_money_changed(amount: int) -> void:
+	_money_label.text = "%d $" % amount
+
+
+func _on_carried_changed(count: int, capacity: int) -> void:
+	_carry_label.text = "Hand: %d / %d Popcorn" % [count, capacity]
+	_carry_label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4) if count >= capacity else Color.WHITE)
+
+
+func _on_near_trash_changed(is_near: bool) -> void:
+	_context_label.text = "E: Hand in den Mülleimer leeren" if is_near else ""

@@ -1,0 +1,97 @@
+class_name TrashCan
+extends StaticBody3D
+## Mülleimer: Popcorn, das oben hineinfliegt, bringt Geld.
+## Spieler können außerdem ihre Hand direkt davor ausleeren (Taste E).
+
+const HEIGHT := 1.0
+const RADIUS := 0.45
+## So nah muss ein Spieler sein, um auszuleeren.
+const DUMP_DISTANCE := 1.8
+
+
+func _ready() -> void:
+	add_to_group("trash_can")
+	collision_layer = Layers.WORLD
+	collision_mask = 0
+
+	var body := CylinderMesh.new()
+	body.top_radius = RADIUS
+	body.bottom_radius = RADIUS * 0.82
+	body.height = HEIGHT
+	Toon.mesh(self, body, Color(0.2, 0.62, 0.38), Vector3(0, HEIGHT / 2.0, 0))
+	var rim := TorusMesh.new()
+	rim.inner_radius = RADIUS - 0.05
+	rim.outer_radius = RADIUS + 0.05
+	Toon.mesh(self, rim, Color(0.15, 0.45, 0.28), Vector3(0, HEIGHT, 0))
+	var hole := CylinderMesh.new()
+	hole.top_radius = RADIUS - 0.04
+	hole.bottom_radius = RADIUS - 0.04
+	hole.height = 0.02
+	Toon.mesh(self, hole, Color(0.05, 0.05, 0.05), Vector3(0, HEIGHT - 0.005, 0))
+
+	var label := Label3D.new()
+	label.text = "MÜLL"
+	label.font_size = 48
+	label.outline_size = 12
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = Vector3(0, HEIGHT + 0.6, 0)
+	add_child(label)
+
+	var shape := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = RADIUS
+	cyl.height = HEIGHT
+	shape.shape = cyl
+	shape.position.y = HEIGHT / 2.0
+	add_child(shape)
+
+	# Fangbereich oberhalb der Öffnung (großzügig, damit Werfen Spaß macht).
+	var catch_area := Area3D.new()
+	catch_area.collision_layer = 0
+	catch_area.collision_mask = Layers.POPCORN
+	catch_area.position.y = HEIGHT + 0.15
+	var catch_shape := CollisionShape3D.new()
+	var catch_cyl := CylinderShape3D.new()
+	catch_cyl.radius = RADIUS + 0.15
+	catch_cyl.height = 0.5
+	catch_shape.shape = catch_cyl
+	catch_area.add_child(catch_shape)
+	add_child(catch_area)
+	catch_area.body_entered.connect(_on_body_entered)
+
+
+func _on_body_entered(body: Node3D) -> void:
+	if body is Popcorn and not body.collected:
+		body.collect(self)
+		_pay(1)
+
+
+## Ein Spieler leert seine Hand aus.
+func deposit(count: int) -> void:
+	if count > 0:
+		_pay(count)
+
+
+func _pay(count: int) -> void:
+	var amount := count * GameState.POPCORN_VALUE
+	GameState.add_money(amount)
+	_float_text("+%d $" % amount)
+	var tween := create_tween()
+	tween.tween_property(self, "scale", Vector3(1.12, 0.9, 1.12), 0.06)
+	tween.tween_property(self, "scale", Vector3.ONE, 0.12)
+
+
+func _float_text(text: String) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 64
+	label.outline_size = 16
+	label.modulate = Color(1.0, 0.9, 0.2)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.position = Vector3(randf_range(-0.2, 0.2), HEIGHT + 0.9, 0)
+	add_child(label)
+	var tween := label.create_tween().set_parallel(true)
+	tween.tween_property(label, "position:y", label.position.y + 1.0, 0.8)
+	tween.tween_property(label, "modulate:a", 0.0, 0.8)
+	tween.chain().tween_callback(label.queue_free)
