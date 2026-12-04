@@ -1,21 +1,22 @@
 class_name Hall
 extends Node3D
-## Ein Kinosaal: Boden, Wände, Leinwand, Sitzreihen, Mülleimer, Shop.
+## Ein Kinosaal = ein Level: Boden, Wände, Leinwand, Sitzreihen, Mülleimer, Shop.
 ## Größe, Farben und Popcorn-Menge kommen aus Locations.HALLS (siehe `setup`).
-## Der Host lässt laufend neues Popcorn fallen, steuert die Drohnen und das Finale.
+## Der Saal startet randvoll mit Popcorn (Boden, Sitze, Bühne). Ist alles weg,
+## jubelt das Team kurz und es geht in den nächsten Saal.
 
 const POPCORN_SCENE := preload("res://scenes/popcorn.tscn")
 const DRONE_SCENE := preload("res://scenes/drone.tscn")
 const ROW_SPACING := 1.9
 const SEAT_WIDTH := 0.7
 const AISLE_WIDTH := 1.8
-## Mehr Popcorn gleichzeitig schafft die Physik nicht gut.
-const POPCORN_LIMIT := 400
 ## Clients brauchen einen Moment, um einen neuen Saal aufzubauen, bevor der Host
 ## Popcorn hineinschickt.
 const START_DELAY := 1.0
-const FINALE_BATCH := 20
-const FINALE_BATCH_INTERVAL := 0.5
+## So lange wird gejubelt, bevor der nächste Saal kommt.
+const CLEAR_CELEBRATION := 3.0
+## Wie oft der Host den Restzähler an alle schickt.
+const PROGRESS_INTERVAL := 0.15
 
 var location_index := 0
 var width := 18.0
@@ -23,27 +24,21 @@ var depth := 22.0
 var wall_height := 6.0
 var rows := 6
 var seats_per_side := 5
-var start_popcorn := 30
+var total_popcorn := 200
 var first_row_z := -5.0
 var colors: Dictionary
 
-## Kommen aus dem Zuschauer-Upgrade und dem Saal.
-var max_popcorn := 80
-## Sekunden zwischen zwei neuen Popcorn.
-var spawn_interval := 1.0
-
-var _spawn_timer := 0.0
 var _popcorn_counter := 0
 var _started := false
-var _finale_to_spawn := 0
-var _finale_timer := 0.0
-var _finale_seeded := false
+var _filled := false
+var _clearing := false
+var _progress_timer := 0.0
 ## Alle Popcorn hängen hier drunter; der Spawner repliziert sie an die Clients.
 var popcorn_root: Node3D
 var drones_root: Node3D
 var _screen_mat: StandardMaterial3D
-## Bereiche (x_min, z_min, x_max, z_max), in denen Popcorn landen kann.
-var _spawn_zones: Array[Rect2] = []
+## Sperrflächen (Rect2 in x/z), auf denen kein Popcorn liegen soll.
+var _blocked: Array[Rect2] = []
 
 
 ## Vor add_child aufrufen.
@@ -56,7 +51,7 @@ func setup(index: int) -> void:
 	seats_per_side = h.seats
 	wall_height = 6.0 + (width - 18.0) * 0.12
 	first_row_z = -depth / 2.0 + 6.0
-	start_popcorn = int(30 * h.spawn)
+	total_popcorn = h.popcorn
 	colors = Locations.CINEMAS[h.cinema]
 
 
@@ -73,8 +68,6 @@ func _ready() -> void:
 	_build_popcorn_root()
 	_build_drones_root()
 	GameState.upgrades_changed.connect(_on_upgrades_changed)
-	GameState.finale_changed.connect(_on_finale_changed)
-	_apply_audience()
 	if multiplayer.is_server():
 		if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 			_start()
@@ -82,17 +75,12 @@ func _ready() -> void:
 			get_tree().create_timer(START_DELAY).timeout.connect(_start)
 
 
-## Nur auf dem Host: erstes Popcorn, Drohnen, ggf. laufendes Finale fortsetzen.
+## Nur auf dem Host: Saal mit Popcorn füllen, Drohnen starten.
 func _start() -> void:
 	if not is_inside_tree():
 		return
 	_started = true
-	if GameState.finale == GameState.Finale.RUNNING:
-		_finale_seeded = true
-		_finale_to_spawn = GameState.finale_remaining
-	else:
-		for i in start_popcorn:
-			spawn_popcorn()
+	fill_with_popcorn()
 	_sync_drones()
 
 
@@ -119,16 +107,29 @@ func _build_drones_root() -> void:
 
 
 func _process(delta: float) -> void:
-	if not multiplayer.is_server() or not _started:
+	if not multiplayer.is_server() or not _started or _clearing:
 		return
-	if GameState.finale == GameState.Finale.RUNNING:
-		_process_finale(delta)
-		return
-	_spawn_timer += delta
-	if _spawn_timer >= spawn_interval:
-		_spawn_timer = 0.0
-		if popcorn_count() < max_popcorn:
-			spawn_popcorn()
+	_progress_timer += delta
+	var remaining := popcorn_count()
+	if remaining == 0 and _filled and not _anyone_carrying():
+		_clearing = true
+		GameState.set_hall_progress(0, total_popcorn, true)
+		get_tree().create_timer(CLEAR_CELEBRATION).timeout.connect(GameState.advance_hall)
+	elif _progress_timer >= PROGRESS_INTERVAL:
+		_progress_timer = 0.0
+		GameState.set_hall_progress(remaining, total_popcorn, false)
+
+
+## Der Saal gilt erst als sauber, wenn auch niemand mehr Popcorn in der Hand hat
+## (es muss in den Mülleimer).
+func _anyone_carrying() -> bool:
+	for p in get_tree().get_nodes_in_group("player"):
+		if p.carried > 0:
+			return true
+	for d in get_tree().get_nodes_in_group("drone"):
+		if d.carried > 0:
+			return true
+	return false
 
 
 func popcorn_count() -> int:
@@ -142,16 +143,8 @@ func popcorn_count() -> int:
 func _on_upgrades_changed() -> void:
 	if not is_inside_tree():
 		return  # alter Saal, wird gerade abgebaut
-	_apply_audience()
 	if multiplayer.is_server() and _started:
 		_sync_drones()
-
-
-func _apply_audience() -> void:
-	var audience := GameState.current("audience")
-	var factor: float = Locations.HALLS[location_index].spawn
-	spawn_interval = audience.spawn_interval / factor
-	max_popcorn = mini(POPCORN_LIMIT, int(audience.max_popcorn * factor))
 
 
 ## Nur auf dem Host: so viele Drohnen wie gekauft.
@@ -165,49 +158,69 @@ func _sync_drones() -> void:
 		drones_root.add_child(drone)
 
 
-func _on_finale_changed() -> void:
-	if not is_inside_tree():
-		return
-	if multiplayer.is_server() and _started and GameState.finale == GameState.Finale.RUNNING and not _finale_seeded:
-		_finale_seeded = true
-		_finale_to_spawn = GameState.finale_remaining
-
-
-## Finale: Popcorn regnet von der Decke. Ist alles weg, ist das Spiel geschafft.
-func _process_finale(delta: float) -> void:
-	_finale_timer += delta
-	if _finale_to_spawn > 0 and _finale_timer >= FINALE_BATCH_INTERVAL:
-		_finale_timer = 0.0
-		for i in mini(FINALE_BATCH, _finale_to_spawn):
-			var zone: Rect2 = _spawn_zones[randi() % _spawn_zones.size()]
-			add_popcorn(Vector3(randf_range(zone.position.x, zone.end.x), wall_height - 1.0, randf_range(zone.position.y, zone.end.y)))
-		_finale_to_spawn -= mini(FINALE_BATCH, _finale_to_spawn)
-	var remaining := _finale_to_spawn + popcorn_count()
-	GameState.set_finale_remaining(remaining)
-	if remaining == 0:
-		GameState.set_finale(GameState.Finale.DONE)
-
-
 func player_spawn_point() -> Vector3:
 	return Vector3(0, 0.1, depth / 2.0 - 2.5)
 
 
-## Nur auf dem Host: neues Popcorn irgendwo in den Gängen fallen lassen.
-func spawn_popcorn() -> Popcorn:
-	var zone: Rect2 = _spawn_zones[randi() % _spawn_zones.size()]
-	return add_popcorn(Vector3(
-		randf_range(zone.position.x, zone.end.x),
-		randf_range(0.3, 0.8),
-		randf_range(zone.position.y, zone.end.y)))
+## Nur auf dem Host: den ganzen Saal mit Popcorn bedecken – Boden, Sitze, Bühne.
+## Liegendes Popcorn ist eingefroren (keine Physik), erst geworfenes fliegt wieder.
+func fill_with_popcorn() -> void:
+	var hw := width / 2.0 - 0.4
+	var hd := depth / 2.0 - 0.4
+	var placed := 0
+	var tries := 0
+	while placed < total_popcorn and tries < total_popcorn * 20:
+		tries += 1
+		var x := randf_range(-hw, hw)
+		var z := randf_range(-hd + 0.3, hd)
+		var y := _surface_height(x, z)
+		if y < 0.0:
+			continue
+		# Mal einzeln, mal kleine Häufchen – sieht nach echtem Kino-Chaos aus.
+		var heap := 1 if randf() < 0.6 else randi_range(3, 7)
+		for i in mini(heap, total_popcorn - placed):
+			var off := Vector2.from_angle(randf() * TAU) * randf() * 0.25 * (0 if i == 0 else 1)
+			var hx := x + off.x
+			var hz := z + off.y
+			var hy := _surface_height(hx, hz)
+			if hy < 0.0:
+				continue
+			# Häufchen stapeln sich leicht.
+			add_popcorn(Vector3(hx, hy + Popcorn.RADIUS + (0.08 * (i % 3) if i > 0 else 0.0), hz), Vector3.ZERO, true)
+			placed += 1
+	_filled = true
+	GameState.set_hall_progress(placed, placed, false)
+	total_popcorn = placed
+
+
+## Höhe der Oberfläche an einer Stelle (Boden, Sitzfläche, Bühne) oder -1, wenn dort
+## nichts liegen soll (Rückenlehnen, Mülleimer, Shop).
+func _surface_height(x: float, z: float) -> float:
+	var pt := Vector2(x, z)
+	for r in _blocked:
+		if r.has_point(pt):
+			return -1.0
+	if z < -depth / 2.0 + 2.15 and absf(x) < width / 2.0 - 1.0:
+		return 0.5  # Bühne
+	var side_width := seats_per_side * SEAT_WIDTH
+	if absf(x) > AISLE_WIDTH / 2.0 and absf(x) < AISLE_WIDTH / 2.0 + side_width:
+		for row in rows:
+			var rz := first_row_z + row * ROW_SPACING
+			if z > rz - 0.27 and z < rz + 0.24:
+				return 0.58  # auf dem Sitz
+			if z >= rz + 0.24 and z < rz + 0.42:
+				return -1.0  # Rückenlehne
+	return 0.0
 
 
 ## Nur auf dem Host: Popcorn an einer Stelle (im Saal-Koordinatensystem) erzeugen.
-func add_popcorn(pos: Vector3, velocity := Vector3.ZERO) -> Popcorn:
+func add_popcorn(pos: Vector3, velocity := Vector3.ZERO, resting := false) -> Popcorn:
 	var popcorn: Popcorn = POPCORN_SCENE.instantiate()
 	_popcorn_counter += 1
 	popcorn.name = "P%d" % _popcorn_counter
 	popcorn.position = pos
 	popcorn.linear_velocity = velocity
+	popcorn.resting = resting
 	popcorn_root.add_child(popcorn)
 	return popcorn
 
@@ -254,7 +267,6 @@ func _build_screen() -> void:
 func _build_seats() -> void:
 	var seat_color: Color = colors.seat
 	var side_width := seats_per_side * SEAT_WIDTH
-	var seat_left := -AISLE_WIDTH / 2.0 - side_width
 	for row in rows:
 		var z := first_row_z + row * ROW_SPACING
 		for side in [-1, 1]:
@@ -266,12 +278,6 @@ func _build_seats() -> void:
 				var x := center_x - side_width / 2.0 + SEAT_WIDTH * (s + 0.5)
 				Toon.box(block, Vector3(SEAT_WIDTH - 0.1, 0.15, 0.5), seat_color, Vector3(x - center_x, 0.28, 0))
 				Toon.box(block, Vector3(0.08, 0.3, 0.55), Color(0.2, 0.12, 0.12), Vector3(x - center_x - SEAT_WIDTH / 2.0, 0.3, 0))
-		# Popcorn fällt in den Gang vor jeder Reihe.
-		_spawn_zones.append(Rect2(seat_left, z - 1.4, side_width * 2.0 + AISLE_WIDTH, 0.9))
-	# Mittelgang und Bereich hinter der letzten Reihe.
-	var last_z := first_row_z + (rows - 1) * ROW_SPACING
-	_spawn_zones.append(Rect2(-AISLE_WIDTH / 2.0 + 0.2, first_row_z, AISLE_WIDTH - 0.4, last_z - first_row_z))
-	_spawn_zones.append(Rect2(seat_left, last_z + 0.8, side_width * 2.0 + AISLE_WIDTH, 1.2))
 
 
 func _build_trash_cans() -> void:
@@ -292,6 +298,7 @@ func _build_trash_cans() -> void:
 		# Feste Namen, damit RPCs auf allen Rechnern denselben Knoten treffen.
 		trash.name = "Trash%d" % (i + 1)
 		add_child(trash)
+		_blocked.append(Rect2(pos.x - 0.7, pos.z - 0.7, 1.4, 1.4))
 		trash.position = pos
 
 
@@ -299,6 +306,7 @@ func _build_shop() -> void:
 	var shop := ShopKiosk.new()
 	shop.name = "Shop"
 	add_child(shop)
+	_blocked.append(Rect2(-width / 2.0 + 2.5 - 1.4, depth / 2.0 - 1.0 - 0.7, 2.8, 1.4))
 	shop.position = Vector3(-width / 2.0 + 2.5, 0, depth / 2.0 - 1.0)
 	shop.rotation.y = PI
 

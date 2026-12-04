@@ -1,8 +1,10 @@
 class_name Player
 extends CharacterBody3D
-## Spielfigur in der dritten Person.
+## Spielfigur in der Ich-Perspektive (First Person). Die eigene Figur sieht man nur
+## als Hand und Werkzeug im Bild, Mitspieler sieht man komplett.
 ## Linksklick halten: Popcorn in der Nähe aufheben. Rechtsklick (halten): werfen.
-## E: am Mülleimer ausleeren bzw. am Shop einkaufen.
+## E: am Mülleimer ausleeren, am Shop einkaufen, im Mitarbeiterraum an der
+## Garderobe das Aussehen ändern oder durch die Tür die Schicht starten.
 ## Werkzeug und Behälter kommen aus den Upgrades (GameState).
 ##
 ## Koop: Der Knoten heißt wie die Peer-ID seines Spielers. Dieser Spieler steuert
@@ -13,6 +15,7 @@ signal carried_changed(count: int, capacity: int)
 ## Text für den Hinweis unten in der Mitte ("" = nichts in der Nähe).
 signal interact_hint_changed(text: String)
 signal shop_requested
+signal wardrobe_requested
 signal pause_requested
 
 const WALK_SPEED := 5.5
@@ -20,27 +23,43 @@ const ACCELERATION := 40.0
 const JUMP_VELOCITY := 4.8
 const MOUSE_SENSITIVITY := 0.0025
 const THROW_INTERVAL := 0.15
-const THROW_SPEED := 10.0
+const THROW_SPEED := 11.0
+## Lage der Ausrüstung (Hand, Werkzeug, Behälter) relativ zur Kamera, wenn man
+## selbst spielt. Die Ausrüstung ist in Körper-Koordinaten gebaut (Füße = 0).
+const VIEWMODEL_OFFSET := Vector3(-0.08, -1.36, -0.5)
+const EYE_HEIGHT := 1.55
 const INTERACT_DISTANCE := 1.9
 
-## Eine Farbe pro Spieler (bis zu 6).
-const PLAYER_COLORS := [
-	Color(0.3, 0.6, 1.0), Color(0.35, 0.85, 0.4), Color(0.7, 0.45, 1.0),
-	Color(1.0, 0.8, 0.2), Color(1.0, 0.45, 0.7), Color(0.3, 0.9, 0.9),
-]
 ## Toleranz für Netzwerk-Verzögerung bei Reichweiten-Prüfungen auf dem Host.
 const SERVER_REACH_SLACK := 1.5
 
 var color_index := 0
 var display_name := "Spieler"
+## Aussehen (siehe Appearance), vom Host gesetzt und an alle synchronisiert.
+var appearance := {}:
+	set(value):
+		appearance = Appearance.sanitize(value, color_index)
+		if is_node_ready():
+			_rebuild_look()
 
 ## Vom Host gesetzt und an alle synchronisiert.
 var carried := 0:
 	set(value):
+		# Animation passend zur Änderung (läuft auf allen Rechnern).
+		if value > carried:
+			_grab_kick = 1.0
+		elif value == carried - 1 and not dumping:
+			_throw_kick = 1.0
 		carried = value
 		if is_node_ready():
 			_update_carry_visual()
 var hand_capacity := 5
+## true, solange der Behälter am Mülleimer ausgeleert wird (vom Host gesetzt).
+var dumping := false
+var dump_rate := 8.0
+var _dump_timer := 0.0
+var _dump_acc := 0.0
+var _dump_kick := 0.0
 var grab_interval := 0.12
 ## false, solange z. B. der Shop offen ist.
 var input_enabled := true
@@ -50,9 +69,13 @@ var _near: Node3D = null
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 var _camera_pivot: Node3D
-var _spring_arm: SpringArm3D
 var camera: Camera3D
 var _body: Node3D
+var _body_visual: Node3D
+var _name_tag: Label3D
+var _preview_camera: Camera3D
+## Hält Hand, Werkzeug und Behälter: bei Mitspielern am Körper, bei einem selbst an der Kamera.
+var _gear: Node3D
 var _hand: Node3D
 var _tool_visual: Node3D
 var _container_visual: Node3D
@@ -60,6 +83,16 @@ var _container_fill: Node3D
 var _hand_pile: Array[Node3D] = []
 var _pickup_area: Area3D
 var _pickup_shape: SphereShape3D
+
+# Animation
+var _walk_phase := 0.0
+var _grab_kick := 0.0
+var _throw_kick := 0.0
+var _land_dip := 0.0
+var _sway := Vector2.ZERO
+var _was_on_floor := true
+var _last_pos := Vector3.ZERO
+var _move_amount := 0.0
 
 
 func _init() -> void:
@@ -78,15 +111,22 @@ func _ready() -> void:
 	add_to_group("player")
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.WORLD
+	if appearance.is_empty():
+		appearance = Appearance.default_for(color_index)
 	_build_body()
 	_build_camera()
 	_build_pickup_area()
-	GameState.upgrades_changed.connect(apply_upgrades)
-	apply_upgrades()
 	if is_local():
+		# Eigener Körper unsichtbar, Ausrüstung hängt an der Kamera.
+		_body.visible = false
+		_gear.reparent(_camera_pivot, false)
+		_gear.position = VIEWMODEL_OFFSET
 		camera.current = true
 	else:
 		_build_name_tag()
+	_last_pos = global_position
+	GameState.upgrades_changed.connect(apply_upgrades)
+	apply_upgrades()
 
 
 ## Ist das die Figur, die auf diesem Rechner gesteuert wird?
@@ -110,6 +150,13 @@ func _build_sync() -> void:
 	state.add_property(NodePath(".:carried"))
 	state.property_set_spawn(NodePath(".:carried"), false)
 	state.property_set_replication_mode(NodePath(".:carried"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	state.add_property(NodePath(".:dumping"))
+	state.property_set_spawn(NodePath(".:dumping"), false)
+	state.property_set_replication_mode(NodePath(".:dumping"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	# Aussehen auch beim Spawn mitschicken, damit Nachzügler alle richtig sehen.
+	state.add_property(NodePath(".:appearance"))
+	state.property_set_spawn(NodePath(".:appearance"), true)
+	state.property_set_replication_mode(NodePath(".:appearance"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	var state_sync := MultiplayerSynchronizer.new()
 	state_sync.name = "StateSync"
 	state_sync.replication_config = state
@@ -117,14 +164,66 @@ func _build_sync() -> void:
 
 
 func _build_name_tag() -> void:
-	var tag := Label3D.new()
-	tag.text = display_name
-	tag.font_size = 48
-	tag.outline_size = 12
-	tag.modulate = PLAYER_COLORS[color_index % PLAYER_COLORS.size()]
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.position.y = 2.2
-	add_child(tag)
+	_name_tag = Label3D.new()
+	_name_tag.text = display_name
+	_name_tag.font_size = 48
+	_name_tag.outline_size = 12
+	_name_tag.modulate = Appearance.COLORS[appearance.body]
+	_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_name_tag.position.y = 2.3
+	add_child(_name_tag)
+
+
+## Neues Aussehen wünschen: sofort lokal zeigen, der Host prüft und verteilt es.
+func request_appearance(a: Dictionary) -> void:
+	appearance = a
+	_server_set_appearance.rpc_id(1, appearance)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_set_appearance(a: Dictionary) -> void:
+	if _sender_is_owner():
+		appearance = a
+
+
+func _rebuild_look() -> void:
+	if _body_visual:
+		_body.remove_child(_body_visual)
+		_body_visual.queue_free()
+	_body_visual = Node3D.new()
+	_body_visual.name = "Look"
+	_body.add_child(_body_visual)
+	Appearance.build(_body_visual, appearance)
+	if _name_tag:
+		_name_tag.modulate = Appearance.COLORS[appearance.body]
+
+
+## Charakter-Editor: Kamera schaut die eigene Figur von vorne an.
+func set_preview(on: bool) -> void:
+	if not is_local():
+		return
+	_body.visible = on
+	_gear.visible = not on
+	if on:
+		# Steht etwas im Weg (z. B. vor dem Spiegel)? Dann umdrehen, die Kamera
+		# braucht freien Raum vor der Figur.
+		var space := get_world_3d().direct_space_state
+		var from := global_position + Vector3.UP * 1.2
+		var query := PhysicsRayQueryParameters3D.create(from, from - global_basis.z * 3.4, Layers.WORLD)
+		query.exclude = [get_rid()]
+		if not space.intersect_ray(query).is_empty():
+			rotate_y(PI)
+		if _preview_camera == null:
+			_preview_camera = Camera3D.new()
+			_preview_camera.fov = 50.0
+			add_child(_preview_camera)
+			# Vor der Figur, leicht von oben. Der Blick zielt links an ihr vorbei,
+			# damit sie rechts im Bild steht (links ist das Menü).
+			var pos := Vector3(0.75, 1.35, -3.1)
+			_preview_camera.transform = Transform3D(Basis.IDENTITY, pos).looking_at(Vector3(0.75, 0.95, 0), Vector3.UP)
+		_preview_camera.current = true
+	else:
+		camera.current = true
 
 
 ## Übernimmt Werkzeug und Behälter aus dem aktuellen Upgrade-Stand.
@@ -134,6 +233,7 @@ func apply_upgrades() -> void:
 	_pickup_shape.radius = tool.radius
 	grab_interval = tool.interval
 	hand_capacity = container.capacity
+	dump_rate = GameState.current("dump").rate
 	_build_tool_visual(GameState.levels.tool)
 	_build_container_visual(GameState.levels.container)
 	_update_carry_visual()
@@ -151,26 +251,15 @@ func _build_body() -> void:
 	_body = Node3D.new()
 	_body.name = "Body"
 	add_child(_body)
-	var capsule_mesh := CapsuleMesh.new()
-	capsule_mesh.radius = 0.4
-	capsule_mesh.height = 1.6
-	Toon.mesh(_body, capsule_mesh, PLAYER_COLORS[color_index % PLAYER_COLORS.size()], Vector3(0, 0.8, 0))
-	# Große Cartoon-Augen schauen nach vorne (-Z).
-	for side in [-1, 1]:
-		Toon.sphere(_body, 0.12, Color.WHITE, Vector3(0.15 * side, 1.3, -0.32))
-		Toon.sphere(_body, 0.06, Color.BLACK, Vector3(0.15 * side, 1.3, -0.43))
-	# Kinomitarbeiter-Mütze.
-	var cap := CylinderMesh.new()
-	cap.top_radius = 0.3
-	cap.bottom_radius = 0.36
-	cap.height = 0.2
-	Toon.mesh(_body, cap, Color(0.85, 0.15, 0.2), Vector3(0, 1.62, 0))
-	Toon.box(_body, Vector3(0.5, 0.04, 0.25), Color(0.85, 0.15, 0.2), Vector3(0, 1.54, -0.4))
+	_rebuild_look()
 
+	_gear = Node3D.new()
+	_gear.name = "Gear"
+	add_child(_gear)
 	_hand = Node3D.new()
 	_hand.name = "Hand"
 	_hand.position = Vector3(0.45, 0.95, -0.35)
-	_body.add_child(_hand)
+	_gear.add_child(_hand)
 	Toon.sphere(_hand, 0.12, Color(1.0, 0.8, 0.65))
 	for i in 5:
 		var piece := Toon.sphere(_hand, 0.06, Color(1.0, 0.95, 0.75))
@@ -182,18 +271,20 @@ func _build_tool_visual(level: int) -> void:
 	if _tool_visual:
 		_tool_visual.queue_free()
 	_tool_visual = Node3D.new()
-	_body.add_child(_tool_visual)
+	_gear.add_child(_tool_visual)
 	match level:
 		1: # Besen: Stiel schräg nach vorne, Borsten am Boden.
 			var stick := Toon.box(_tool_visual, Vector3(0.05, 1.3, 0.05), Color(0.6, 0.4, 0.2), Vector3(0.55, 0.6, -0.55))
 			stick.rotation.x = deg_to_rad(-30)
 			Toon.box(_tool_visual, Vector3(0.6, 0.15, 0.15), Color(0.95, 0.8, 0.3), Vector3(0.55, 0.08, -0.9))
-		2: # Staubsauger: Kanister neben dem Spieler, Rohr nach vorne.
+		2, 3, 4: # Sauger: Kanister neben dem Spieler, Rohr nach vorne. Größer je Stufe.
+			var colors := {2: Color(1.0, 0.55, 0.1), 3: Color(0.2, 0.6, 1.0), 4: Color(0.85, 0.2, 0.9)}
+			var size := 1.0 + (level - 2) * 0.35
 			var can := CylinderMesh.new()
-			can.top_radius = 0.22
-			can.bottom_radius = 0.25
-			can.height = 0.5
-			Toon.mesh(_tool_visual, can, Color(1.0, 0.55, 0.1), Vector3(0.7, 0.25, 0.2))
+			can.top_radius = 0.22 * size
+			can.bottom_radius = 0.25 * size
+			can.height = 0.5 * size
+			Toon.mesh(_tool_visual, can, colors[level], Vector3(0.7, 0.25 * size, 0.2))
 			var tube := Toon.box(_tool_visual, Vector3(0.08, 0.08, 1.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.45, -0.45))
 			tube.rotation.x = deg_to_rad(25)
 			Toon.box(_tool_visual, Vector3(0.45, 0.08, 0.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.06, -1.0))
@@ -207,12 +298,12 @@ func _build_container_visual(level: int) -> void:
 	if level == 0:
 		return
 	_container_visual = Node3D.new()
-	_body.add_child(_container_visual)
+	_gear.add_child(_container_visual)
 	var fill_radius := 0.3
 	var fill_y := 0.3
 	match level:
 		1: # Eimer in der linken Hand.
-			_container_visual.position = Vector3(-0.55, 0.55, -0.1)
+			_container_visual.position = Vector3(-0.42, 0.72, -0.55)
 			var bucket := CylinderMesh.new()
 			bucket.top_radius = 0.22
 			bucket.bottom_radius = 0.17
@@ -247,19 +338,14 @@ func _build_container_visual(level: int) -> void:
 
 func _build_camera() -> void:
 	_camera_pivot = Node3D.new()
-	_camera_pivot.position.y = 1.6
-	_camera_pivot.rotation.x = -0.35
+	_camera_pivot.name = "Head"
+	_camera_pivot.position.y = EYE_HEIGHT
+	_camera_pivot.rotation.x = -0.25
 	add_child(_camera_pivot)
-	_spring_arm = SpringArm3D.new()
-	_spring_arm.spring_length = 4.0
-	_spring_arm.margin = 0.2
-	_spring_arm.collision_mask = Layers.WORLD
-	_spring_arm.position.x = 0.5
-	_spring_arm.add_excluded_object(get_rid())
-	_camera_pivot.add_child(_spring_arm)
 	camera = Camera3D.new()
-	camera.fov = 70.0
-	_spring_arm.add_child(camera)
+	camera.fov = 75.0
+	camera.near = 0.03
+	_camera_pivot.add_child(camera)
 
 
 func _build_pickup_area() -> void:
@@ -280,7 +366,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var sens := MOUSE_SENSITIVITY * Settings.mouse_sensitivity
 		rotate_y(-event.relative.x * sens)
-		_camera_pivot.rotation.x = clampf(_camera_pivot.rotation.x - event.relative.y * sens, -1.2, 0.5)
+		_camera_pivot.rotation.x = clampf(_camera_pivot.rotation.x - event.relative.y * sens, -1.45, 1.3)
+		_sway += Vector2(event.relative.x, event.relative.y) * 0.0006
 	elif event.is_action_pressed("ui_cancel"):
 		pause_requested.emit()
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -291,6 +378,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if dumping and multiplayer.is_server():
+		_server_dump_tick(delta)
 	if not is_local():
 		return
 	if not is_on_floor():
@@ -304,6 +393,9 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, target.x, ACCELERATION * delta)
 	velocity.z = move_toward(velocity.z, target.z, ACCELERATION * delta)
 	move_and_slide()
+	if is_on_floor() and not _was_on_floor:
+		_land_dip = clampf(-velocity.y * 0.02 + 0.08, 0.0, 0.15)
+	_was_on_floor = is_on_floor()
 
 	_grab_cooldown -= delta
 	_throw_cooldown -= delta
@@ -321,9 +413,12 @@ func try_grab() -> bool:
 		return false
 	var best: Popcorn = null
 	var best_dist := INF
+	var look := -camera.global_basis.z
 	for body in _pickup_area.get_overlapping_bodies():
 		if body is Popcorn and not body.collected:
-			var d := body.global_position.distance_squared_to(_pickup_area.global_position)
+			# Nah und dort, wo man hinschaut, gewinnt.
+			var to_p: Vector3 = body.global_position - camera.global_position
+			var d := to_p.length() * (1.6 - look.dot(to_p.normalized()))
 			if d < best_dist:
 				best_dist = d
 				best = body
@@ -377,11 +472,17 @@ func interact() -> void:
 		dump_into_trash()
 	elif _near is ShopKiosk:
 		shop_requested.emit()
+	elif _near is Wardrobe:
+		wardrobe_requested.emit()
+	elif _near is ShiftDoor:
+		Sfx.play("move")
+		GameState.request_start_shift()
 
 
-## Leert alles Getragene in den Mülleimer, wenn man nah genug dran steht.
+## Fängt an, alles Getragene in den Mülleimer zu leeren, wenn man nah genug dran
+## steht. Wie schnell das geht, bestimmt das Upgrade „Ausleeren“.
 func dump_into_trash() -> bool:
-	if carried <= 0 or not (_near is TrashCan):
+	if carried <= 0 or dumping or not (_near is TrashCan):
 		return false
 	_server_dump.rpc_id(1)
 	return true
@@ -389,15 +490,46 @@ func dump_into_trash() -> bool:
 
 @rpc("any_peer", "call_local", "reliable")
 func _server_dump() -> void:
-	if not _sender_is_owner() or carried <= 0:
+	if not _sender_is_owner() or carried <= 0 or dumping or _nearby_trash() == null:
 		return
+	dumping = true
+	_dump_timer = 0.0
+	_dump_acc = 0.0
+	_server_dump_tick(0.0)
+
+
+## Nur auf dem Host: Stück für Stück ausleeren, alle 0,1 s eine Portion.
+## Wer wegläuft, hört auf.
+const DUMP_STEP := 0.1
+func _server_dump_tick(delta: float) -> void:
+	var trash := _nearby_trash()
+	if trash == null or carried <= 0:
+		dumping = false
+		return
+	_dump_timer -= delta
+	if _dump_timer > 0.0:
+		return
+	_dump_timer = DUMP_STEP
+	var amount := carried
+	if dump_rate > 0.0:
+		_dump_acc += dump_rate * DUMP_STEP
+		amount = mini(carried, int(_dump_acc))
+		_dump_acc -= amount
+	if amount <= 0:
+		return
+	trash.deposit(amount)
+	carried -= amount
+	if carried <= 0:
+		dumping = false
+
+
+func _nearby_trash() -> TrashCan:
 	for trash in get_tree().get_nodes_in_group("trash_can"):
 		var flat: Vector3 = trash.global_position - global_position
 		flat.y = 0
 		if flat.length() <= INTERACT_DISTANCE + SERVER_REACH_SLACK:
-			trash.deposit(carried)
-			carried = 0
-			return
+			return trash
+	return null
 
 
 ## Auf dem Host: kommt die Anfrage wirklich vom Spieler, dem diese Figur gehört?
@@ -445,6 +577,10 @@ func _update_near() -> void:
 			hint = "E: ausleeren"
 		elif _near is ShopKiosk:
 			hint = "E: Shop öffnen"
+		elif _near is Wardrobe:
+			hint = "E: Charakter anpassen"
+		elif _near is ShiftDoor:
+			hint = "E: Schicht starten – %s" % Locations.hall_title(GameState.levels.hall)
 		interact_hint_changed.emit(hint)
 
 
@@ -457,3 +593,53 @@ func _update_carry_visual() -> void:
 		_container_fill.visible = carried > 0
 		_container_fill.scale = Vector3.ONE * lerpf(0.3, 1.0, fill)
 	carried_changed.emit(carried, hand_capacity)
+
+
+# --- Animationen -------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	# Wie schnell bewegt sich die Figur gerade (funktioniert auch für Mitspieler,
+	# deren Position per Netzwerk kommt)?
+	var moved := global_position - _last_pos
+	moved.y = 0
+	_last_pos = global_position
+	var speed := moved.length() / maxf(delta, 0.0001)
+	_move_amount = lerpf(_move_amount, clampf(speed / WALK_SPEED, 0.0, 1.0), clampf(delta * 10.0, 0.0, 1.0))
+	_walk_phase += delta * (4.0 + 7.0 * _move_amount)
+	_grab_kick = move_toward(_grab_kick, 0.0, delta * 7.0)
+	_throw_kick = move_toward(_throw_kick, 0.0, delta * 4.0)
+	_dump_kick = move_toward(_dump_kick, 1.0 if dumping else 0.0, delta * 6.0)
+	_land_dip = move_toward(_land_dip, 0.0, delta * 0.6)
+	_sway = _sway.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
+
+	var grab := sin(_grab_kick * PI)
+	var throw := sin(_throw_kick * PI)
+	# Hand: beim Aufheben nach vorne-unten greifen, beim Werfen ausholen und schleudern.
+	_hand.position = Vector3(0.45, 0.95, -0.35) + Vector3(-0.05 * grab, -0.12 * grab + 0.25 * throw, -0.25 * grab - 0.2 * throw)
+	_hand.rotation.x = -0.8 * throw
+	# Ausleeren: Hand und Behälter nach vorne kippen und schütteln.
+	var shake := sin(_walk_phase * 9.0) * 0.08 * _dump_kick
+	_hand.rotation.x += -1.2 * _dump_kick + shake
+	_hand.position.y += 0.15 * _dump_kick
+	if _container_visual:
+		_container_visual.rotation.x = -1.0 * _dump_kick + shake
+	if _tool_visual:
+		# Besen fegt, Sauger ruckelt beim Einsaugen.
+		_tool_visual.rotation.y = 0.35 * grab * (1.0 if GameState.levels.tool == 1 else 0.2)
+		_tool_visual.position.x = sin(_walk_phase * 7.0) * 0.01 * grab
+
+	if is_local():
+		var bob := _move_amount * (1.0 if is_on_floor() else 0.2)
+		camera.position = Vector3(cos(_walk_phase) * 0.035 * bob, absf(sin(_walk_phase)) * 0.06 * bob - _land_dip, 0)
+		_gear.position = VIEWMODEL_OFFSET + Vector3(
+			-_sway.x * 0.6 + cos(_walk_phase) * 0.02 * bob,
+			_sway.y * 0.6 - absf(sin(_walk_phase)) * 0.03 * bob - _land_dip * 0.5,
+			0)
+		_gear.rotation.z = -_sway.x * 0.8
+	else:
+		# Mitspieler watscheln beim Laufen und hüpfen leicht.
+		_body.rotation.z = sin(_walk_phase) * 0.12 * _move_amount
+		_body.position.y = absf(sin(_walk_phase)) * 0.1 * _move_amount
+		_body.rotation.x = 0.08 * grab - 0.1 * throw
+		_gear.rotation.z = _body.rotation.z
+		_gear.position.y = _body.position.y

@@ -4,13 +4,17 @@ extends RigidBody3D
 ## Physik läuft nur auf dem Host; Clients bekommen die Position synchronisiert
 ## (nur wenn sie sich ändert, liegendes Popcorn kostet also keine Bandbreite).
 
-const RADIUS := 0.11
+const RADIUS := 0.14
+## Optische Größe der Popcorn-Form (cartoonig groß).
+const VISUAL_SCALE := 1.35
 
-static var _shared_mesh: SphereMesh
-static var _shared_mats: Array[StandardMaterial3D] = []
+## Drei vorgefertigte Formen (je ein einziges Mesh), damit auch 1500 Popcorn flüssig laufen.
+static var _shared_meshes: Array[ArrayMesh] = []
 
 ## Wird gesetzt, sobald es eingesammelt wurde, damit es nicht doppelt zählt.
 var collected := false
+## Liegt zu Beginn still im Saal: keine Physik, bis es aufgehoben und geworfen wird.
+var resting := false
 
 
 func _ready() -> void:
@@ -35,6 +39,9 @@ func _ready() -> void:
 	if not multiplayer.is_server():
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		freeze = true
+	elif resting:
+		freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+		freeze = true
 
 
 func _build_sync() -> void:
@@ -50,25 +57,51 @@ func _build_sync() -> void:
 	add_child(sync)
 
 
-## Ein paar Kugeln zu einem knubbeligen Popcorn zusammengesetzt.
+## Ein paar Kugeln zu einem knubbeligen Popcorn zusammengesetzt (ein Mesh pro Variante).
 func _build_visual() -> void:
-	if _shared_mesh == null:
-		_shared_mesh = SphereMesh.new()
-		_shared_mesh.radius = 0.075
-		_shared_mesh.height = 0.15
-		_shared_mesh.radial_segments = 8
-		_shared_mesh.rings = 4
-		for c in [Color(1.0, 0.98, 0.88), Color(1.0, 0.93, 0.7), Color(1.0, 0.85, 0.45)]:
-			_shared_mats.append(Toon.mat(c))
-	var offsets := [Vector3(0, 0, 0), Vector3(0.065, 0.03, 0.0), Vector3(-0.045, 0.045, 0.045), Vector3(0.0, -0.015, -0.065)]
-	for i in offsets.size():
-		var mi := MeshInstance3D.new()
-		mi.mesh = _shared_mesh
-		mi.material_override = _shared_mats[randi() % _shared_mats.size()]
-		mi.position = offsets[i]
-		mi.scale = Vector3.ONE * randf_range(0.8, 1.15)
-		add_child(mi)
-	rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+	if _shared_meshes.is_empty():
+		for variant in 3:
+			_shared_meshes.append(_make_mesh(variant))
+	var mi := MeshInstance3D.new()
+	mi.mesh = _shared_meshes[randi() % _shared_meshes.size()]
+	mi.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+	mi.scale = Vector3.ONE * VISUAL_SCALE * randf_range(0.85, 1.15)
+	# Weit entferntes Popcorn nicht zeichnen (spart in großen Sälen viel Leistung).
+	mi.visibility_range_end = 45.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+static func _make_mesh(variant: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var blobs := [
+		[Vector3(0, 0, 0), 0.075], [Vector3(0.065, 0.03, 0.0), 0.06],
+		[Vector3(-0.045, 0.045, 0.045), 0.065], [Vector3(0.0, -0.015, -0.065), 0.055],
+		[Vector3(-0.02, 0.07, -0.03), 0.045],
+	]
+	var palette := [Color(1.0, 0.98, 0.88), Color(1.0, 0.93, 0.7), Color(1.0, 0.85, 0.45)]
+	for i in blobs.size():
+		var sphere := SphereMesh.new()
+		sphere.radius = blobs[i][1]
+		sphere.height = blobs[i][1] * 2.0
+		sphere.radial_segments = 8
+		sphere.rings = 4
+		var arrays := sphere.get_mesh_arrays()
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var color: Color = palette[(i + variant) % palette.size()]
+		for idx in indices:
+			st.set_color(color)
+			st.set_normal(normals[idx])
+			st.add_vertex(verts[idx] + blobs[i][0])
+	var mesh := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.85
+	mesh.surface_set_material(0, mat)
+	return mesh
 
 
 ## Nur auf dem Host: Popcorn wird eingesammelt. Alle sehen es zum Ziel fliegen.

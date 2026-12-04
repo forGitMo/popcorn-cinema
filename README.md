@@ -11,17 +11,20 @@
 - **Multiplayer:** Koop für bis zu 6 Spieler
 - **Core Loop:** Popcorn aufsammeln → in den Mülleimer werfen → Geld → Upgrades
 - **Upgrades:** bloße Hände → Eimer → Besen → Staubsauger → gigantische Sauger → Drohnen …
-- **Progression:** immer größere Kinosäle, danach immer größere Kinos
+- **Perspektive:** Ich-Perspektive (First Person)
+- **Level:** Jeder Saal startet randvoll mit Popcorn. Ist er leer, geht es über den
+  Mitarbeiterraum in den nächsten, größeren Saal, danach in immer größere Kinos.
+- **Charakter:** eigener Look (Farbe, Hut, Augen, Extra) im Mitarbeiterraum
 - **Ende:** Das Spiel hat ein echtes Ende, es ist kein endloses Idle-Game.
 
 ## Technik
 
-- Engine: [Godot 4](https://godotengine.org/) (Projekt angelegt für 4.3+, Forward+)
+- Engine: [Godot 4.7](https://godotengine.org/) (Forward+)
 - Sprache: GDScript
 
 ## Projekt öffnen
 
-1. Godot 4 installieren.
+1. Godot 4.7 installieren.
 2. Im Projektmanager „Importieren“ wählen und die `project.godot` in diesem Ordner öffnen.
 3. Mit F5 starten.
 
@@ -38,22 +41,25 @@ Details zur Technik und zum späteren Steam-Anschluss: [docs/multiplayer.md](doc
 | WASD | laufen |
 | Maus | umsehen |
 | Leertaste | springen |
-| Linksklick halten | Popcorn in der Nähe aufsammeln (Hand fasst 5) |
+| Linksklick halten | Popcorn in der Nähe aufsammeln (Hände fassen 5) |
 | Rechtsklick (halten) | Popcorn dorthin werfen, wo das Fadenkreuz hinzeigt |
-| E | am Mülleimer alles ausleeren, an der Popcorn-Theke den Shop öffnen |
+| E | am Mülleimer ausleeren, an der Popcorn-Theke den Shop öffnen, im Mitarbeiterraum an der Garderobe den Charakter ändern oder durch die Tür in den Saal gehen |
 | Esc | Pausenmenü: Einstellungen (Maus, Lautstärke, Vollbild) und zurück ins Menü |
 
 Jedes Popcorn im Mülleimer bringt 1 $. Treffer per Wurf zählen genauso.
 
 ## Fortschritt
 
-Im Shop an der Popcorn-Theke gibt es Werkzeuge (bis zum Riesensauger), Behälter (bis zum
-Container-Rucksack), mehr Zuschauer, Putz-Drohnen und den Umzug in den nächsten Saal.
-Drei Kinos mit je drei Sälen, jeder größer und lukrativer. Im letzten Saal wartet die
-Gala-Premiere als Finale, danach ist das Spiel geschafft. Der Spielstand wird automatisch
-gespeichert. Alles im Detail: [docs/progression.md](docs/progression.md).
+Jedes Spiel startet im Mitarbeiterraum. Durch die Tür geht es in den nächsten Saal, der
+randvoll mit Popcorn ist. Ist alles weggeräumt, geht es zurück in den Mitarbeiterraum und
+dann in den nächsten, größeren Saal. Drei Kinos mit je drei Sälen; ist der letzte sauber,
+ist das Spiel geschafft. Im Shop gibt es Werkzeuge (bis zum Riesensauger), Behälter (bis
+zum Container-Rucksack), schnelleres Ausleeren und Putz-Drohnen. Der Spielstand wird
+automatisch gespeichert. Alles im Detail: [docs/progression.md](docs/progression.md).
 
-![IMAX-Saal](docs/img/imax.png)
+![Ich-Perspektive im vollen Saal](docs/img/ich-perspektive.png)
+![Mitarbeiterraum](docs/img/mitarbeiterraum.png)
+![Charakter-Editor](docs/img/charakter.png)
 
 ## Release
 

@@ -6,7 +6,9 @@ var _money_label: Label
 var _carry_label: Label
 var _context_label: Label
 var _location_label: Label
-var _finale_label: Label
+var _banner: Label
+var _progress: ProgressBar
+var _progress_label: Label
 
 
 func _ready() -> void:
@@ -22,11 +24,36 @@ func _ready() -> void:
 	_location_label = _label(root, 24, Color(0.85, 0.85, 1.0))
 	_location_label.position = Vector2(36, 146)
 
-	_finale_label = _label(root, 44, Color(1.0, 0.85, 0.2))
-	_finale_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_finale_label.offset_top = 24
-	_finale_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_finale_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	# Fortschritt im Saal oben in der Mitte.
+	_progress = ProgressBar.new()
+	_progress.show_percentage = false
+	_progress.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_progress.offset_left = -300
+	_progress.offset_right = 300
+	_progress.offset_top = 28
+	_progress.offset_bottom = 52
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(1.0, 0.8, 0.2)
+	fill.set_corner_radius_all(8)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.5)
+	bg.set_corner_radius_all(8)
+	_progress.add_theme_stylebox_override("fill", fill)
+	_progress.add_theme_stylebox_override("background", bg)
+	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_progress)
+	_progress_label = _label(root, 24, Color.WHITE)
+	_progress_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_progress_label.offset_top = 56
+	_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_progress_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+
+	_banner = _label(root, 96, Color(1.0, 0.85, 0.2))
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_banner.offset_top = -220
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.visible = false
 
 	var crosshair := _label(root, 32, Color.WHITE)
 	crosshair.text = "+"
@@ -42,7 +69,7 @@ func _ready() -> void:
 	_context_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 	var help := _label(root, 20, Color(1, 1, 1, 0.8))
-	help.text = "WASD laufen · Maus umsehen · Leertaste springen · Linksklick halten: aufsammeln · Rechtsklick: werfen · E: Mülleimer / Shop · Esc: Pause"
+	help.text = "WASD laufen · Maus umsehen · Leertaste springen · Linksklick halten: aufsammeln · Rechtsklick: werfen · E: benutzen · Esc: Pause"
 	help.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	help.offset_top = -50
 	help.offset_bottom = -20
@@ -51,9 +78,10 @@ func _ready() -> void:
 
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.upgrades_changed.connect(_refresh_info)
-	GameState.finale_changed.connect(_refresh_info)
+	GameState.hall_progress_changed.connect(_refresh_progress)
 	_on_money_changed(GameState.money)
 	_refresh_info()
+	_refresh_progress()
 
 
 func bind_player(player: Player) -> void:
@@ -88,8 +116,23 @@ func _on_interact_hint_changed(text: String) -> void:
 
 func _refresh_info() -> void:
 	_location_label.text = "%s  ·  %d $ pro Popcorn" % [Locations.hall_title(GameState.levels.hall), GameState.popcorn_value()]
-	match GameState.finale:
-		GameState.Finale.RUNNING:
-			_finale_label.text = "Gala-Premiere! Noch %d Popcorn" % GameState.finale_remaining
-		_:
-			_finale_label.text = ""
+
+
+func _refresh_progress() -> void:
+	var total := maxi(GameState.hall_total, 1)
+	var cleaned := GameState.hall_total - GameState.hall_remaining
+	_progress.max_value = total
+	_progress.value = cleaned
+	_progress.visible = GameState.hall_total > 0
+	_progress_label.visible = _progress.visible
+	_progress_label.text = "Noch %d Popcorn im Saal" % GameState.hall_remaining
+	if GameState.hall_cleared and not _banner.visible:
+		_banner.text = "Saal sauber!" if not Locations.is_last(GameState.levels.hall) else "Alles sauber!"
+		_banner.visible = true
+		_banner.scale = Vector2.ONE * 0.3
+		_banner.pivot_offset = _banner.size / 2.0
+		var tween := _banner.create_tween()
+		tween.tween_property(_banner, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		Sfx.play("move")
+	elif not GameState.hall_cleared:
+		_banner.visible = false

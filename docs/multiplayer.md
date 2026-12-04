@@ -8,8 +8,8 @@ Bis zu 6 Spieler. Einer hostet (spielt selbst mit), die anderen treten bei.
 |---|---|---|
 | Bewegung und Blickrichtung einer Figur | der Spieler selbst | `MoveSync` (MultiplayerSynchronizer, nur bei Änderung) |
 | Popcorn (Entstehen, Physik, Verschwinden) | Host | `PopcornSpawner` + `Sync` pro Popcorn (Position, nur bei Änderung) |
-| Wie viel eine Figur trägt (`carried`) | Host | `StateSync` am Spieler |
-| Geld und Upgrades | Host | `GameState._sync_state` (RPC) |
+| Wie viel eine Figur trägt (`carried`), ob sie gerade ausleert (`dumping`), Aussehen (`appearance`) | Host | `StateSync` am Spieler (Aussehen auch beim Spawn) |
+| Geld, Upgrades, aktueller Saal, Mitarbeiterraum ja/nein (`in_staff_room`) | Host | `GameState._sync_state` (RPC) |
 | Spielerfiguren (Spawnen, Entfernen) | Host | `PlayerSpawner` mit `spawn_function` |
 
 Aktionen laufen immer als Anfrage an den Host, der sie prüft (Reichweite mit etwas
@@ -17,7 +17,9 @@ Toleranz für Verzögerung, Platz in der Hand, genug Geld):
 
 - Aufheben: `Player._server_grab`
 - Werfen: `Player._server_throw` (Host erzeugt das fliegende Popcorn)
-- Ausleeren: `Player._server_dump`
+- Ausleeren: `Player._server_dump` (startet das Ausleeren, der Host leert dann Stück für Stück)
+- Aussehen ändern: `Player._server_set_appearance` (Host repariert ungültige Werte)
+- Schicht starten (Tür im Mitarbeiterraum): `GameState._server_start_shift`
 - Kaufen: `GameState.request_buy` → `_server_buy`
 
 Allein spielen nutzt denselben Code mit Godots `OfflineMultiplayerPeer`; der Spieler

@@ -33,15 +33,29 @@ func _host() -> void:
 	await _until(func(): return main.players_root and main.players_root.get_child_count() == 2, 15.0)
 	_check(main.players_root.get_child_count() == 2, "Host sieht 2 Spieler")
 	_check(Net.player_names.values().has("Gast"), "Name des Gasts ist angekommen")
+	_check(main.location is StaffRoom, "Host startet im Mitarbeiterraum")
+	var guest: Player = main.players_root.get_children().filter(func(p): return not p.is_local())[0]
+	await _until(func(): return guest.appearance.hat == 3, 10.0)
+	_check(guest.appearance.hat == 3 and guest.appearance.body == 4, "Aussehen des Gasts kommt beim Host an")
+	# Der Gast öffnet die Tür, dann geht es für alle in den Saal.
+	await _until(func(): return main.hall != null, 10.0)
+	_check(main.hall != null, "Tür des Gasts bringt auch den Host in den Saal")
 	await _seconds(0.5)
 	GameState.add_money(30)
 	# Warten, bis der Gast eingekauft und Popcorn abgegeben hat.
 	await _until(func(): return GameState.levels.container == 1 and GameState.money >= 1, 20.0)
 	_check(GameState.levels.container == 1, "Kauf des Gasts kam beim Host an")
 	_check(GameState.money >= 1, "Popcorn des Gasts brachte Geld")
-	GameState.add_money(Locations.HALLS[1].cost)
-	await _until(func(): return main.hall.location_index == 1, 10.0)
-	_check(main.hall.location_index == 1, "Umzug des Gasts: Host baut Saal 2")
+	# Saal komplett leeren (Abkürzung) → alle müssen in Saal 2 wechseln.
+	await _seconds(1.0)
+	var trash: TrashCan = get_tree().get_nodes_in_group("trash_can")[0]
+	for p in get_tree().get_nodes_in_group("popcorn"):
+		p.collect(trash)
+	# Der Gast geht gleich wieder durch die Tür, deshalb den Wechsel mitschreiben.
+	var seen_staff_room := [false]
+	GameState.location_changed.connect(func(): if GameState.in_staff_room: seen_staff_room[0] = true)
+	await _until(func(): return seen_staff_room[0] and GameState.levels.hall == 1, 10.0)
+	_check(seen_staff_room[0] and GameState.levels.hall == 1, "Leerer Saal: zurück in den Mitarbeiterraum, Saal 2 ist dran")
 	# Warten, bis der Gast fertig ist und geht.
 	await _until(func(): return main.players_root.get_child_count() == 1, 15.0)
 	_check(main.players_root.get_child_count() == 1, "Figur des Gasts verschwindet nach dem Verlassen")
@@ -55,7 +69,13 @@ func _client() -> void:
 	_check(main.players_root.has_node("1"), "Figur des Hosts ist sichtbar")
 	var host_player: Player = main.players_root.get_node("1")
 	_check(not host_player.is_local() and main.player.is_local(), "Nur die eigene Figur ist lokal")
-	_check(get_tree().get_nodes_in_group("popcorn").size() >= 20, "Popcorn vom Host repliziert")
+	_check(main.location is StaffRoom, "Gast startet im Mitarbeiterraum")
+	main.player.request_appearance({"body": 4, "hat": 3, "hat_color": 1, "eyes": 3, "extra": 1})
+	await _seconds(0.3)
+	GameState.request_start_shift()
+	await _until(func(): return main.hall != null and get_tree().get_nodes_in_group("popcorn").size() >= 150, 10.0)
+	_check(main.hall != null, "Tür führt in den Saal")
+	_check(get_tree().get_nodes_in_group("popcorn").size() >= 150, "Voller Saal vom Host repliziert (%d)" % get_tree().get_nodes_in_group("popcorn").size())
 
 	await _until(func(): return GameState.money >= 30, 10.0)
 	_check(GameState.money >= 30, "Geld vom Host synchronisiert")
@@ -65,7 +85,7 @@ func _client() -> void:
 	var money_after_buy := GameState.money
 
 	var player: Player = main.player
-	var popcorn: Popcorn = get_tree().get_nodes_in_group("popcorn")[0]
+	var popcorn: Popcorn = get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y < 0.3)[0]
 	player.global_position = popcorn.global_position + Vector3(0, 0.1, 0.6)
 	player.rotation = Vector3.ZERO
 	await _seconds(0.4)
@@ -81,12 +101,16 @@ func _client() -> void:
 	await _until(func(): return GameState.money > money_after_buy, 5.0)
 	_check(GameState.total_popcorn == 1 and player.carried == 0, "Ausgeleertes Popcorn beim Gast verbucht")
 
-	await _until(func(): return GameState.money >= Locations.HALLS[1].cost, 10.0)
-	GameState.request_buy("hall")
-	await _until(func(): return main.hall.location_index == 1, 10.0)
-	_check(main.hall.location_index == 1, "Gast ist mit umgezogen")
-	await _until(func(): return main.hall.popcorn_count() > 10, 10.0)
-	_check(main.hall.popcorn_count() > 10, "Popcorn im neuen Saal kommt beim Gast an")
+	await _until(func(): return GameState.hall_cleared, 10.0)
+	_check(GameState.hall_cleared, "Gast sieht „Saal sauber“")
+	await _until(func(): return main.location is StaffRoom, 10.0)
+	_check(main.location is StaffRoom and GameState.levels.hall == 1, "Gast ist mit im Mitarbeiterraum")
+	_check(player.global_position.distance_to(main.location.player_spawn_point()) < 4.0, "Gast steht im Mitarbeiterraum")
+	GameState.request_start_shift()
+	await _until(func(): return main.hall != null, 10.0)
+	_check(main.hall != null and main.hall.location_index == 1, "Gast ist mit in Saal 2")
+	await _until(func(): return main.hall.popcorn_count() >= 250, 10.0)
+	_check(main.hall.popcorn_count() >= 250, "Voller Saal 2 kommt beim Gast an (%d)" % main.hall.popcorn_count())
 	_check(player.global_position.distance_to(main.hall.player_spawn_point()) < 4.0, "Gast steht im neuen Saal")
 	await _seconds(0.3)
 	_finish()

@@ -30,29 +30,34 @@ const CONTAINERS := [
 		"desc": "Trägt 1000 Popcorn."},
 ]
 
+## Ausleeren: wie schnell man den Behälter am Mülleimer leert (Popcorn pro Sekunde,
+## 0 = alles auf einmal).
+const DUMPERS := [
+	{"name": "Langsam kippen", "cost": 0, "rate": 8.0,
+		"desc": "Popcorn rieselt gemütlich in den Müll."},
+	{"name": "Schnellkipper", "cost": 60, "rate": 25.0,
+		"desc": "Leert dreimal so schnell aus."},
+	{"name": "Klappboden", "cost": 400, "rate": 80.0,
+		"desc": "Boden auf, Popcorn raus."},
+	{"name": "Turbo-Rutsche", "cost": 2500, "rate": 250.0,
+		"desc": "Eine Rutsche direkt in den Mülleimer."},
+	{"name": "Sofort-Entleerer", "cost": 15000, "rate": 0.0,
+		"desc": "Alles auf einmal – zack, leer."},
+]
+
 ## Drohnen: sammeln selbstständig Popcorn und bringen es zum Mülleimer.
 const DRONES := [
 	{"name": "Keine Drohnen", "cost": 0, "count": 0, "desc": ""},
-	{"name": "1 Drohne", "cost": 2000, "count": 1, "desc": "Sammelt von allein Popcorn ein."},
-	{"name": "2 Drohnen", "cost": 6000, "count": 2, "desc": "Noch eine fleißige Helferin."},
-	{"name": "3 Drohnen", "cost": 15000, "count": 3, "desc": "Ein kleiner Schwarm."},
-	{"name": "4 Drohnen", "cost": 40000, "count": 4, "desc": "Der Saal putzt sich fast selbst."},
-	{"name": "6 Drohnen", "cost": 100000, "count": 6, "desc": "Volle Drohnenflotte."},
+	{"name": "1 Drohne", "cost": 500, "count": 1, "desc": "Sammelt von allein Popcorn ein."},
+	{"name": "2 Drohnen", "cost": 1500, "count": 2, "desc": "Noch eine fleißige Helferin."},
+	{"name": "3 Drohnen", "cost": 4000, "count": 3, "desc": "Ein kleiner Schwarm."},
+	{"name": "4 Drohnen", "cost": 10000, "count": 4, "desc": "Der Saal putzt sich fast selbst."},
+	{"name": "6 Drohnen", "cost": 25000, "count": 6, "desc": "Volle Drohnenflotte."},
 ]
 
-## Zuschauer: mehr Publikum, mehr Popcorn auf dem Boden.
-const AUDIENCE := [
-	{"name": "Halb voller Saal", "cost": 0, "spawn_interval": 1.0, "max_popcorn": 80,
-		"desc": "1 Popcorn pro Sekunde."},
-	{"name": "Voller Saal", "cost": 60, "spawn_interval": 0.6, "max_popcorn": 120,
-		"desc": "Fast doppelt so viel Popcorn."},
-	{"name": "Ausverkauft", "cost": 200, "spawn_interval": 0.35, "max_popcorn": 180,
-		"desc": "Fast 3 Popcorn pro Sekunde."},
-	{"name": "Premiere", "cost": 500, "spawn_interval": 0.2, "max_popcorn": 250,
-		"desc": "5 Popcorn pro Sekunde. Viel Spaß."},
-]
 
-## "hall" ist der Umzug in den nächsten Saal (siehe Locations).
-static var LINES := {"tool": TOOLS, "container": CONTAINERS, "audience": AUDIENCE, "drones": DRONES, "hall": Locations.shop_stages()}
-const LINE_NAMES := {"tool": "Werkzeug", "container": "Behälter", "audience": "Zuschauer", "drones": "Drohnen", "hall": "Umzug"}
-const LINE_ORDER := ["tool", "container", "audience", "drones", "hall"]
+## "hall" ist der aktuelle Saal (Level). Er wird nicht gekauft, sondern freigeputzt.
+static var LINES := {"tool": TOOLS, "container": CONTAINERS, "dump": DUMPERS, "drones": DRONES, "hall": Locations.shop_stages()}
+const LINE_NAMES := {"tool": "Werkzeug", "container": "Behälter", "dump": "Ausleeren", "drones": "Drohnen"}
+## Diese Linien zeigt der Shop.
+const LINE_ORDER := ["tool", "container", "dump", "drones"]

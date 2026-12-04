@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      GODOT_VERSION: 4.3-stable
+      GODOT_VERSION: 4.7-stable
     steps:
       - uses: actions/checkout@v4
       - name: Godot herunterladen
