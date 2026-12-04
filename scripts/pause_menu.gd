@@ -1,4 +1,3 @@
-class_name PauseMenu
 extends CanvasLayer
 ## Esc-Menü im Spiel. Das Spiel läuft weiter (Koop!), nur die eigene Figur steht still.
 

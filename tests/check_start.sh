@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Startprüfung vor jedem Update: Import wie im Editor, echter Start des Spiels und ein
-# Durchlauf Menü → Mitarbeiterraum → Saal. Schlägt fehl bei jeder Fehlermeldung oder
+# Durchlauf Menü → Waschsalon → Wäsche schrubben. Schlägt fehl bei jeder Fehlermeldung oder
 # Warnung von Godot (außer fehlendem Audiogerät / V-Sync auf Servern ohne Grafikkarte).
 # Aufruf: GODOT=/pfad/zu/godot ./tests/check_start.sh
 # Ohne Bildschirm (Server/CI): xvfb-run -a ./tests/check_start.sh
@@ -38,7 +38,7 @@ EXTRA_SAVE=("${EXTRA[@]}"); EXTRA=()
 check "Import (wie im Editor)" --headless --import
 EXTRA=("${EXTRA_SAVE[@]}")
 check "Echter Start, 120 Frames im Menü" --quit-after 120
-check "Durchlauf Menü → Mitarbeiterraum → Saal" res://tests/smoke_flow.tscn
+check "Durchlauf Menü → Waschsalon → Waschbecken" res://tests/smoke_flow.tscn
 
 # Veralteter Klassen-Cache: Wer ein Update zieht, hat oft noch den .godot-Ordner der
 # alten Version. Das Spiel muss trotzdem bis ins Menü starten. Dazu den Klassen-Cache

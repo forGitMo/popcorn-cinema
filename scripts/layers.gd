@@ -1,6 +1,4 @@
-class_name Layers
-## Kollisions-Layer (Bitmasken). Layer 1 = Welt, 2 = Spieler, 3 = Popcorn.
+## Kollisions-Layer (Bitmasken). Layer 1 = Welt (Wände, Boden, Stationen), 2 = Spieler.
 
 const WORLD := 1
 const PLAYER := 2
-const POPCORN := 4

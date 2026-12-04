@@ -1,16 +1,16 @@
 extends Node
-## Durchlauf wie ein Spieler: echtes Menü → „Allein spielen“ → Mitarbeiterraum →
-## Tür → Saal → aufsammeln → zurück ins Menü. Läuft mit Fenster (echter Renderer),
-## gestartet von tests/check_start.sh. Spielstand und Einstellungen werden vorher
-## gesichert und danach wiederhergestellt.
+## Durchlauf wie ein Spieler: echtes Menü → „Allein spielen“ → Charakter-Editor →
+## Wäsche an der Annahme nehmen → ins Waschbecken → schrubben → zurück ins Menü.
+## Läuft mit Fenster (echter Renderer), gestartet von tests/check_start.sh. Spielstand
+## und Einstellungen werden vorher gesichert und danach wiederhergestellt.
 
 # Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
 # (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
-const _Lobby := preload("res://scripts/lobby.gd")
-const _Locations := preload("res://scripts/locations.gd")
+const _Factory := preload("res://scripts/factory.gd")
 const _Player := preload("res://scripts/player.gd")
-const _Popcorn := preload("res://scripts/popcorn.gd")
-const _StaffRoom := preload("res://scripts/staff_room.gd")
+
+const INTAKE := Vector2i(-4, 3)
+const SINK := Vector2i(-1, 0)
 
 const BACKUP := ["user://savegame.json", "user://settings.cfg"]
 
@@ -44,30 +44,31 @@ func _run() -> void:
 	await _until(func(): return get_tree().current_scene != null and get_tree().current_scene.has_method("_open_creator") and get_tree().current_scene.player != null, 10.0)
 	var main = get_tree().current_scene
 	_check(main.has_method("_open_creator"), "Spiel startet")
-	_check(main.location is _StaffRoom, "Im Mitarbeiterraum")
 	if main.creator.visible:
 		_check(true, "Charakter-Editor ist offen")
 		main.creator.cycle("hat", 1)
 		main.creator.close_creator()
 	await _frames(10)
 	var player: _Player = main.player
-	player.travel(_Locations.LOBBY)
-	await _until(func(): return main.location is _Lobby, 5.0)
-	_check(main.location is _Lobby, "Durch die Tür ins Foyer")
-	player.travel(0)
-	await _until(func(): return main.hall != null and main.hall.popcorn_count() > 100, 10.0)
-	_check(main.hall != null and main.hall.popcorn_count() > 100, "Vom Foyer in den vollen Saal")
-	var target: _Popcorn = get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y < 0.3)[0]
-	player.global_position = target.global_position + Vector3(0, 0.1, 0.6)
-	await _physics_frames(5)
-	_check(player.try_grab(), "Aufsammeln klappt")
-	player.carried = 0
-	var cells: int = main.hall.carpet.remaining_count
+	var f: _Factory = main.factory
+	_check(f.buildings.has(INTAKE) and f.buildings.has(SINK), "Waschsalon mit Annahme und Waschbecken")
+	f.buildings[INTAKE].timer = 100.0
+	await _until(func(): return not f.buildings[INTAKE].items.is_empty(), 5.0)
+	player.global_position = f.to_global(_Factory.cell_center(INTAKE)) + Vector3(0, 0.1, -1.4)
+	await _physics_frames(3)
+	player.aim_at(INTAKE)
+	_check(player.use_target() and player.carried.size() >= 1, "Wäsche an der Annahme genommen")
+	player.global_position = f.to_global(_Factory.cell_center(SINK)) + Vector3(0, 0.1, -1.4)
+	await _physics_frames(3)
+	player.aim_at(SINK)
+	player.use_target()
+	_check(f.buildings[SINK].items.size() == 1, "Ins Waschbecken gelegt")
 	for i in 10:
-		player._sweep_cooldown = 0.0
-		player.try_sweep()
+		player.aim_at(SINK)
+		player._work_cooldown = 0.0
+		player.try_work()
 		await _physics_frames(2)
-	_check(main.hall.carpet.remaining_count < cells, "Fegen zieht eine Bahn in den Teppich")
+	_check(f.buildings[SINK].items.size() == 1 and f.buildings[SINK].items[0][1] > 0.0, "Schrubben läuft")
 	await _frames(30)
 	main._back_to_menu()
 	await _until(func(): return get_tree().current_scene is Control and get_tree().current_scene.name == "Menu", 5.0)

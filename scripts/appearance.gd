@@ -1,4 +1,3 @@
-class_name Appearance
 ## Kosmetische Optionen für die Spielfigur. Ein Aussehen ist ein Dictionary mit
 ## einem Index pro Option, z. B. {"body": 2, "hat": 0, "hat_color": 1, "eyes": 3, "extra": 1}.
 
@@ -13,7 +12,7 @@ const COLOR_NAMES := ["Blau", "Grün", "Lila", "Gelb", "Pink", "Türkis", "Orang
 
 const OPTIONS := {
 	"body": COLOR_NAMES,
-	"hat": ["Kinomütze", "Zylinder", "Partyhut", "Krone", "Cowboyhut", "Kein Hut"],
+	"hat": ["Schirmmütze", "Zylinder", "Partyhut", "Krone", "Cowboyhut", "Kein Hut"],
 	"hat_color": COLOR_NAMES,
 	"eyes": ["Normal", "Kulleraugen", "Müde", "Sonnenbrille", "Zwinkern"],
 	"extra": ["Nichts", "Fliege", "Schnurrbart", "Schal", "Namensschild"],
@@ -85,7 +84,7 @@ static func _build_eyes(parent: Node3D, style: int) -> void:
 
 static func _build_hat(parent: Node3D, style: int, color: Color) -> void:
 	match style:
-		0: # Kinomütze mit Schirm
+		0: # Schirmmütze
 			var cap := CylinderMesh.new()
 			cap.top_radius = 0.3
 			cap.bottom_radius = 0.36

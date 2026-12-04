@@ -1,4 +1,3 @@
-class_name SettingsPanel
 extends VBoxContainer
 ## Einstellungen zum Einbetten (Hauptmenü und Pausenmenü). Speichert sofort.
 

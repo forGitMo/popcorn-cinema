@@ -1,30 +1,26 @@
-class_name Player
 extends CharacterBody3D
 ## Spielfigur in der Ich-Perspektive (First Person). Die eigene Figur sieht man nur
-## als Hand und Werkzeug im Bild, Mitspieler sieht man komplett.
-## Linksklick halten: Popcorn in der Nähe aufheben. Rechtsklick (halten): werfen.
-## E: am Mülleimer ausleeren, am Shop einkaufen, an der Garderobe das Aussehen
-## ändern oder durch eine Tür gehen (Foyer, Säle, Mitarbeiterraum).
-## Werkzeug und Behälter kommen aus den Upgrades (GameState).
+## als Hände mit Wäsche (und später Korb oder Wagen), Mitspieler sieht man komplett.
+##
+## E: Wäsche in die Station unter dem Fadenkreuz legen (oder herausnehmen), an der
+##    Ausgabe verkaufen, im Büro einkaufen, an der Garderobe das Aussehen ändern.
+## Rechtsklick: herausnehmen. Linksklick halten: Handarbeit (schrubben, bügeln, falten).
 ##
 ## Koop: Der Knoten heißt wie die Peer-ID seines Spielers. Dieser Spieler steuert
-## Bewegung und Blickrichtung (MoveSync). Alles, was zählt (aufheben, werfen,
-## ausleeren), geht als Anfrage an den Host, der prüft und `carried` setzt (StateSync).
+## Bewegung und Blickrichtung (MoveSync). Alles, was zählt (nehmen, ablegen, arbeiten),
+## geht als Anfrage an den Host, der prüft und `carried` setzt (StateSync).
 
 # Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
 # (.godot-Ordner einer älteren Version) darf den Start nicht verhindern.
 const _Appearance := preload("res://scripts/appearance.gd")
-const _Hall := preload("res://scripts/hall.gd")
+const _Factory := preload("res://scripts/factory.gd")
+const _Laundry := preload("res://scripts/laundry.gd")
 const _Layers := preload("res://scripts/layers.gd")
-const _Locations := preload("res://scripts/locations.gd")
-const _Popcorn := preload("res://scripts/popcorn.gd")
-const _ShopKiosk := preload("res://scripts/shop_kiosk.gd")
+const _ShopCounter := preload("res://scripts/shop_counter.gd")
 const _Toon := preload("res://scripts/toon.gd")
-const _TrashCan := preload("res://scripts/trash_can.gd")
 const _Wardrobe := preload("res://scripts/wardrobe.gd")
-const _ZoneDoor := preload("res://scripts/zone_door.gd")
 
-signal carried_changed(count: int, capacity: int)
+signal carried_changed(items: PackedInt32Array, capacity: int)
 ## Text für den Hinweis unten in der Mitte ("" = nichts in der Nähe).
 signal interact_hint_changed(text: String)
 signal shop_requested(lines: Array, title: String)
@@ -35,22 +31,21 @@ const WALK_SPEED := 5.5
 const ACCELERATION := 40.0
 const JUMP_VELOCITY := 4.8
 const MOUSE_SENSITIVITY := 0.0025
-const THROW_INTERVAL := 0.15
-const THROW_SPEED := 11.0
-## Lage der Ausrüstung (Hand, Werkzeug, Behälter) relativ zur Kamera, wenn man
-## selbst spielt. Die Ausrüstung ist in Körper-Koordinaten gebaut (Füße = 0).
-const VIEWMODEL_OFFSET := Vector3(-0.08, -1.36, -0.5)
+## Lage der Ausrüstung (Hände, Korb) relativ zur Kamera, wenn man selbst spielt.
+## Die Ausrüstung ist in Körper-Koordinaten gebaut (Füße = 0).
+const VIEWMODEL_OFFSET := Vector3(0.0, -1.36, -0.5)
 const EYE_HEIGHT := 1.55
 const INTERACT_DISTANCE := 1.9
+## So weit reicht man mit dem Fadenkreuz an eine Station.
+const REACH := 2.8
+const WORK_STEP := 0.1
+const MAX_SHOWN := 10
 
 ## Toleranz für Netzwerk-Verzögerung bei Reichweiten-Prüfungen auf dem Host.
 const SERVER_REACH_SLACK := 1.5
 
 var color_index := 0
 var display_name := "Spieler"
-## Wo die Figur gerade ist (Locations.STAFF, Locations.LOBBY oder Saal-Index).
-## Setzt der Host, wenn jemand durch eine Tür geht.
-var zone := _Locations.STAFF
 ## Aussehen (siehe Appearance), vom Host gesetzt und an alle synchronisiert.
 var appearance := {}:
 	set(value):
@@ -58,42 +53,30 @@ var appearance := {}:
 		if is_node_ready():
 			_rebuild_look()
 
-## Vom Host gesetzt und an alle synchronisiert.
-var carried := 0:
+## Getragene Wäschestücke (Codes, siehe Laundry). Vom Host gesetzt und synchronisiert.
+var carried := PackedInt32Array():
 	set(value):
-		# Animation passend zur Änderung (läuft auf allen Rechnern).
-		if value > carried and not sweeping:
-			_grab_kick = 1.0
-		elif value == carried - 1 and not dumping:
-			_throw_kick = 1.0
+		if value.size() != carried.size():
+			_kick = 1.0
 		carried = value
 		if is_node_ready():
 			_update_carry_visual()
-var hand_capacity := 5
-## true, solange der Behälter am Mülleimer ausgeleert wird (vom Host gesetzt).
-var dumping := false
-var dump_rate := 8.0
-var _dump_timer := 0.0
-var _dump_acc := 0.0
-var _dump_kick := 0.0
-var grab_interval := 0.12
-## Radius der Bahn, die man in den Popcorn-Teppich fegt (aus dem Werkzeug).
-var sweep_radius := 0.3
-## true, solange gefegt wird (vom Host gesetzt, für die Animation bei allen).
-var sweeping := false
-var _sweep_cooldown := 0.0
-var _sweep_hold := 0.0
-var _carpet_acc := 0.0
-var _sweep_phase := 0.0
-var _sweep_amount := 0.0
+var capacity := 2
+## true, solange Handarbeit läuft (vom Host gesetzt, für die Animation bei allen).
+var working := false
 ## false, solange z. B. der Shop offen ist.
 var input_enabled := true
-## Bau-Modus aktiv (siehe BuildTool): dann wird nicht gesammelt oder geworfen.
+## Bau-Modus aktiv (siehe BuildTool): dann wird nicht gearbeitet oder genommen.
 var building := false
-var _grab_cooldown := 0.0
-var _throw_cooldown := 0.0
+var _work_cooldown := 0.0
+var _work_hold := 0.0
 var _near: Node3D = null
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+## Feld unter dem Fadenkreuz (gültig, wenn _has_target).
+var _target := Vector2i.ZERO
+var _has_target := false
+var _hint_timer := 0.0
+var _hint := ""
 
 var _camera_pivot: Node3D
 var camera: Camera3D
@@ -101,25 +84,22 @@ var _body: Node3D
 var _body_visual: Node3D
 var _name_tag: Label3D
 var _preview_camera: Camera3D
-## Hält Hand, Werkzeug und Behälter: bei Mitspielern am Körper, bei einem selbst an der Kamera.
+## Hält Hände und Wäsche: bei Mitspielern am Körper, bei einem selbst an der Kamera.
 var _gear: Node3D
-var _hand: Node3D
-var _tool_visual: Node3D
-var _container_visual: Node3D
-var _container_fill: Node3D
-var _hand_pile: Array[Node3D] = []
-var _pickup_area: Area3D
-var _pickup_shape: SphereShape3D
+var _hands: Array[Node3D] = []
+var _holder: Node3D
+var _pile: Node3D
 
 # Animation
 var _walk_phase := 0.0
-var _grab_kick := 0.0
-var _throw_kick := 0.0
+var _kick := 0.0
 var _land_dip := 0.0
 var _sway := Vector2.ZERO
 var _was_on_floor := true
 var _last_pos := Vector3.ZERO
 var _move_amount := 0.0
+var _work_phase := 0.0
+var _work_amount := 0.0
 
 
 func _init() -> void:
@@ -142,7 +122,6 @@ func _ready() -> void:
 		appearance = _Appearance.default_for(color_index)
 	_build_body()
 	_build_camera()
-	_build_pickup_area()
 	if is_local():
 		# Eigener Körper unsichtbar, Ausrüstung hängt an der Kamera.
 		_body.visible = false
@@ -174,18 +153,10 @@ func _build_sync() -> void:
 	add_child(move_sync)
 	# Spielstand der Figur: gehört dem Host.
 	var state := SceneReplicationConfig.new()
-	state.add_property(NodePath(".:carried"))
-	state.property_set_spawn(NodePath(".:carried"), false)
-	state.property_set_replication_mode(NodePath(".:carried"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
-	state.add_property(NodePath(".:zone"))
-	state.property_set_spawn(NodePath(".:zone"), true)
-	state.property_set_replication_mode(NodePath(".:zone"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
-	state.add_property(NodePath(".:sweeping"))
-	state.property_set_spawn(NodePath(".:sweeping"), false)
-	state.property_set_replication_mode(NodePath(".:sweeping"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
-	state.add_property(NodePath(".:dumping"))
-	state.property_set_spawn(NodePath(".:dumping"), false)
-	state.property_set_replication_mode(NodePath(".:dumping"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	for prop in [NodePath(".:carried"), NodePath(".:working")]:
+		state.add_property(prop)
+		state.property_set_spawn(prop, false)
+		state.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	# Aussehen auch beim Spawn mitschicken, damit Nachzügler alle richtig sehen.
 	state.add_property(NodePath(".:appearance"))
 	state.property_set_spawn(NodePath(".:appearance"), true)
@@ -259,17 +230,10 @@ func set_preview(on: bool) -> void:
 		camera.current = true
 
 
-## Übernimmt Werkzeug und Behälter aus dem aktuellen Upgrade-Stand.
+## Übernimmt Korb und Handarbeit aus dem aktuellen Upgrade-Stand.
 func apply_upgrades() -> void:
-	var tool := GameState.current("tool")
-	var container := GameState.current("container")
-	_pickup_shape.radius = tool.radius
-	grab_interval = tool.interval
-	sweep_radius = tool.sweep
-	hand_capacity = container.capacity
-	dump_rate = GameState.current("dump").rate
-	_build_tool_visual(GameState.levels.tool)
-	_build_container_visual(GameState.levels.container)
+	capacity = GameState.carry_capacity()
+	_build_holder(GameState.levels.korb)
 	_update_carry_visual()
 
 
@@ -290,108 +254,68 @@ func _build_body() -> void:
 	_gear = Node3D.new()
 	_gear.name = "Gear"
 	add_child(_gear)
-	_hand = Node3D.new()
-	_hand.name = "Hand"
-	_hand.position = Vector3(0.45, 0.95, -0.35)
-	_gear.add_child(_hand)
-	_Toon.sphere(_hand, 0.12, Color(1.0, 0.8, 0.65))
-	for i in 5:
-		var piece := _Toon.sphere(_hand, 0.06, Color(1.0, 0.95, 0.75))
-		piece.position = Vector3(cos(i * 2.4) * 0.08, 0.1 + i * 0.035, sin(i * 2.4) * 0.08)
-		_hand_pile.append(piece)
+	for s in [-1, 1]:
+		var hand := Node3D.new()
+		hand.name = "Hand%s" % ("L" if s < 0 else "R")
+		hand.position = Vector3(s * 0.36, 0.95, -0.35)
+		_gear.add_child(hand)
+		_Toon.sphere(hand, 0.1, Color(1.0, 0.8, 0.65))
+		_hands.append(hand)
 
 
-func _build_tool_visual(level: int) -> void:
-	if _tool_visual:
-		_tool_visual.queue_free()
-	_tool_visual = Node3D.new()
-	_gear.add_child(_tool_visual)
+## Korb bzw. Wagen je nach Upgrade „Tragen“, darin der Wäschestapel.
+func _build_holder(level: int) -> void:
+	if _holder:
+		_holder.queue_free()
+	_holder = Node3D.new()
+	_holder.name = "Holder"
+	_gear.add_child(_holder)
 	match level:
-		1: # Besen: Stiel schräg nach vorne, Borsten am Boden.
-			var stick := _Toon.box(_tool_visual, Vector3(0.05, 1.3, 0.05), Color(0.6, 0.4, 0.2), Vector3(0.55, 0.6, -0.55))
-			stick.rotation.x = deg_to_rad(-30)
-			_Toon.box(_tool_visual, Vector3(0.6, 0.15, 0.15), Color(0.95, 0.8, 0.3), Vector3(0.55, 0.08, -0.9))
-		2, 3, 4: # Sauger: Kanister neben dem Spieler, Rohr nach vorne. Größer je Stufe.
-			var colors := {2: Color(1.0, 0.55, 0.1), 3: Color(0.2, 0.6, 1.0), 4: Color(0.85, 0.2, 0.9)}
-			var size := 1.0 + (level - 2) * 0.35
-			var can := CylinderMesh.new()
-			can.top_radius = 0.22 * size
-			can.bottom_radius = 0.25 * size
-			can.height = 0.5 * size
-			_Toon.mesh(_tool_visual, can, colors[level], Vector3(0.7, 0.25 * size, 0.2))
-			var tube := _Toon.box(_tool_visual, Vector3(0.08, 0.08, 1.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.45, -0.45))
-			tube.rotation.x = deg_to_rad(25)
-			_Toon.box(_tool_visual, Vector3(0.45, 0.08, 0.2), Color(0.25, 0.25, 0.25), Vector3(0.6, 0.06, -1.0))
-
-
-func _build_container_visual(level: int) -> void:
-	if _container_visual:
-		_container_visual.queue_free()
-		_container_visual = null
-		_container_fill = null
-	if level == 0:
-		return
-	_container_visual = Node3D.new()
-	_gear.add_child(_container_visual)
-	var fill_radius := 0.3
-	var fill_y := 0.3
-	match level:
-		1: # Eimer in der linken Hand.
-			_container_visual.position = Vector3(-0.42, 0.72, -0.55)
-			var bucket := CylinderMesh.new()
-			bucket.top_radius = 0.22
-			bucket.bottom_radius = 0.17
-			bucket.height = 0.35
-			_Toon.mesh(_container_visual, bucket, Color(0.3, 0.5, 0.9))
-			fill_radius = 0.2
-			fill_y = 0.12
-		2: # Müllsack auf dem Rücken.
-			_container_visual.position = Vector3(0, 0.9, 0.5)
-			_Toon.sphere(_container_visual, 0.38, Color(0.15, 0.15, 0.18))
-		3: # Schubkarre vor dem Bauch.
-			_container_visual.position = Vector3(0, 0.45, -0.9)
-			_Toon.box(_container_visual, Vector3(0.7, 0.3, 0.8), Color(0.2, 0.55, 0.3))
-			var wheel := CylinderMesh.new()
-			wheel.top_radius = 0.15
-			wheel.bottom_radius = 0.15
-			wheel.height = 0.08
-			var w := _Toon.mesh(_container_visual, wheel, Color(0.1, 0.1, 0.1), Vector3(0, -0.3, -0.35))
-			w.rotation.z = PI / 2.0
-			fill_radius = 0.32
-			fill_y = 0.15
-		_: # Container-Rucksack: riesige gelbe Kiste auf dem Rücken.
-			_container_visual.position = Vector3(0, 1.1, 0.75)
-			_Toon.box(_container_visual, Vector3(1.0, 1.3, 0.7), Color(1.0, 0.75, 0.1))
-			fill_radius = 0.45
-			fill_y = 0.7
-	# Popcorn-Füllung, wird mit der Menge größer.
-	_container_fill = Node3D.new()
-	_container_visual.add_child(_container_fill)
-	_Toon.sphere(_container_fill, fill_radius, Color(1.0, 0.92, 0.65), Vector3(0, fill_y, 0))
+		0: # Auf den Armen.
+			_holder.position = Vector3(0, 0.88, -0.45)
+		1: # Wäschekorb (geflochten).
+			_holder.position = Vector3(0, 0.8, -0.5)
+			_Toon.box(_holder, Vector3(0.62, 0.05, 0.42), Color(0.75, 0.55, 0.3), Vector3(0, -0.02, 0))
+			for s in [-1, 1]:
+				_Toon.box(_holder, Vector3(0.05, 0.26, 0.42), Color(0.8, 0.6, 0.35), Vector3(s * 0.3, 0.11, 0))
+				_Toon.box(_holder, Vector3(0.62, 0.26, 0.05), Color(0.8, 0.6, 0.35), Vector3(0, 0.11, s * 0.2))
+		2: # Wäschewagen auf Rollen.
+			_holder.position = Vector3(0, 0.55, -0.75)
+			_Toon.box(_holder, Vector3(0.8, 0.5, 0.6), Color(0.3, 0.65, 0.9), Vector3(0, 0.0, 0))
+			_Toon.box(_holder, Vector3(0.84, 0.05, 0.05), Color(0.7, 0.7, 0.75), Vector3(0, 0.35, 0.33))
+			for dx in [-0.35, 0.35]:
+				for dz in [-0.25, 0.25]:
+					_Toon.sphere(_holder, 0.06, Color(0.15, 0.15, 0.15), Vector3(dx, -0.5, dz))
+		_: # Rollcontainer: großer Gitterwagen.
+			_holder.position = Vector3(0, 0.45, -0.85)
+			_Toon.box(_holder, Vector3(0.95, 0.06, 0.75), Color(0.55, 0.55, 0.6), Vector3(0, -0.35, 0))
+			for dx in [-0.45, 0.45]:
+				for dz in [-0.35, 0.35]:
+					_Toon.box(_holder, Vector3(0.04, 0.9, 0.04), Color(0.7, 0.7, 0.75), Vector3(dx, 0.1, dz))
+			for y in [0.1, 0.5]:
+				_Toon.box(_holder, Vector3(0.95, 0.03, 0.03), Color(0.7, 0.7, 0.75), Vector3(0, y, -0.36))
+	if is_local():
+		# In der Ich-Perspektive kleiner, sonst verdeckt der Korb die halbe Sicht.
+		_holder.scale = Vector3.ONE * 0.7
+		_holder.position.z += 0.1
+	_pile = Node3D.new()
+	_pile.name = "Pile"
+	_pile.position.y = 0.06 if level >= 1 else 0.0
+	if level >= 2:
+		_pile.position.y = 0.27 if level == 2 else -0.28
+	_holder.add_child(_pile)
 
 
 func _build_camera() -> void:
 	_camera_pivot = Node3D.new()
 	_camera_pivot.name = "Head"
 	_camera_pivot.position.y = EYE_HEIGHT
-	_camera_pivot.rotation.x = -0.25
+	_camera_pivot.rotation.x = -0.2
 	add_child(_camera_pivot)
 	camera = Camera3D.new()
 	camera.fov = 75.0
 	camera.near = 0.03
 	_camera_pivot.add_child(camera)
-
-
-func _build_pickup_area() -> void:
-	_pickup_area = Area3D.new()
-	_pickup_area.collision_layer = 0
-	_pickup_area.collision_mask = _Layers.POPCORN
-	_pickup_area.position = Vector3(0, 0.4, -0.5)
-	var shape := CollisionShape3D.new()
-	_pickup_shape = SphereShape3D.new()
-	shape.shape = _pickup_shape
-	_pickup_area.add_child(shape)
-	add_child(_pickup_area)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -409,15 +333,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
 		interact()
+	elif event.is_action_pressed("take") and not building:
+		take_target()
 
 
 func _physics_process(delta: float) -> void:
-	if dumping and multiplayer.is_server():
-		_server_dump_tick(delta)
-	if sweeping and multiplayer.is_server():
-		_sweep_hold -= delta
-		if _sweep_hold <= 0.0:
-			sweeping = false
+	if working and multiplayer.is_server():
+		_work_hold -= delta
+		if _work_hold <= 0.0:
+			working = false
 	if not is_local():
 		return
 	if not is_on_floor():
@@ -435,149 +359,147 @@ func _physics_process(delta: float) -> void:
 		_land_dip = clampf(-velocity.y * 0.02 + 0.08, 0.0, 0.15)
 	_was_on_floor = is_on_floor()
 
-	_grab_cooldown -= delta
-	_throw_cooldown -= delta
-	_sweep_cooldown -= delta
+	_update_target()
+	_work_cooldown -= delta
 	var mouse_ok := input_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	if mouse_ok and not building and Input.is_action_pressed("grab"):
-		try_grab()
-		try_sweep()
-	if mouse_ok and not building and Input.is_action_pressed("throw") and _throw_cooldown <= 0.0:
-		throw_one()
+	if mouse_ok and not building and Input.is_action_pressed("work"):
+		try_work()
 	_update_near()
+	_hint_timer -= delta
+	if _hint_timer <= 0.0:
+		_hint_timer = 0.15
+		_refresh_hint()
 
 
-## Hebt das nächstgelegene Popcorn auf, falls Platz ist.
-func try_grab() -> bool:
-	if _grab_cooldown > 0.0 or carried >= hand_capacity:
-		return false
-	var best: _Popcorn = null
-	var best_dist := INF
-	var look := -camera.global_basis.z
-	for body in _pickup_area.get_overlapping_bodies():
-		if body is _Popcorn and not body.collected:
-			# Nah und dort, wo man hinschaut, gewinnt.
-			var to_p: Vector3 = body.global_position - camera.global_position
-			var d := to_p.length() * (1.6 - look.dot(to_p.normalized()))
-			if d < best_dist:
-				best_dist = d
-				best = body
-	if best == null:
-		return false
-	_grab_cooldown = grab_interval
-	_server_grab.rpc_id(1, best.name)
-	Sfx.play("pop")
-	return true
+func _factory() -> _Factory:
+	return get_tree().get_first_node_in_group("factory") as _Factory
 
 
-@rpc("any_peer", "call_local", "reliable")
-func _server_grab(popcorn_name: String) -> void:
-	if not _sender_is_owner() or carried >= hand_capacity:
+## Feld, auf das das Fadenkreuz zeigt: eine Station (Kollision) oder der Boden.
+func _update_target() -> void:
+	_has_target = false
+	var factory := _factory()
+	if factory == null or camera == null:
 		return
-	var hall := _hall()
-	var popcorn := hall.popcorn_root.get_node_or_null(popcorn_name) as _Popcorn if hall else null
-	if popcorn == null or popcorn.collected:
+	var from := camera.global_position
+	var ray := -camera.global_basis.z
+	var query := PhysicsRayQueryParameters3D.create(from, from + ray * (REACH + 0.6), _Layers.WORLD)
+	query.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty() and hit.collider.has_meta("cell"):
+		_target = hit.collider.get_meta("cell")
+		_has_target = true
 		return
-	if popcorn.global_position.distance_to(_pickup_area.global_position) > _pickup_shape.radius + SERVER_REACH_SLACK:
-		return
-	popcorn.collect(_hand)
-	carried += 1
+	# Sonst: Feld am Boden (Förderbänder haben keine Kollision).
+	if ray.y < -0.05:
+		var t := (factory.global_position.y + 0.2 - from.y) / ray.y
+		if t > 0.0 and t <= REACH + 0.6:
+			_target = _Factory.cell_at(factory.to_local(from + ray * t))
+			_has_target = factory.buildings.has(_target)
 
 
-const SWEEP_INTERVAL := 0.08
-
-## Fegt den Popcorn-Teppich dort, wo man hinschaut (auf dem Boden vor einem).
-## Der Host leert die Zellen und füllt Hand bzw. Behälter.
-func try_sweep() -> bool:
-	if _sweep_cooldown > 0.0 or carried >= hand_capacity:
-		return false
-	_sweep_cooldown = SWEEP_INTERVAL
-	_server_sweep.rpc_id(1, sweep_point())
-	return true
+## Feld unter dem Fadenkreuz (oder null). Für Tests und das HUD.
+func target_cell() -> Variant:
+	return _target if _has_target else null
 
 
-## Punkt auf dem Boden, an dem gefegt wird: wo das Fadenkreuz den Boden trifft,
-## aber nicht weiter als eine Armlänge (plus Werkzeug) weg.
-func sweep_point() -> Vector3:
-	var forward := -global_basis.z
-	forward.y = 0
-	forward = forward.normalized()
-	var dist := 0.7 + sweep_radius
-	var look := -camera.global_basis.z
-	if look.y < -0.1:
-		var hit := camera.global_position + look * (camera.global_position.y - global_position.y) / -look.y
-		var flat := Vector3(hit.x - global_position.x, 0, hit.z - global_position.z)
-		dist = clampf(flat.dot(forward), 0.45 + sweep_radius * 0.5, 1.2 + sweep_radius)
-	return global_position + forward * dist
+func aim_at(cell: Vector2i) -> void:
+	_target = cell
+	_has_target = true
 
 
-@rpc("any_peer", "call_local", "unreliable_ordered")
-func _server_sweep(at: Vector3) -> void:
-	if not _sender_is_owner() or carried >= hand_capacity:
-		return
-	var hall := _hall()
-	if hall == null or Vector2(at.x - global_position.x, at.z - global_position.z).length() > 1.5 + sweep_radius + SERVER_REACH_SLACK:
-		return
-	var budget := float(hand_capacity - carried)
-	var got: float = hall.sweep_carpet(at, sweep_radius, budget)
-	if got <= 0.0:
-		return
-	sweeping = true
-	_sweep_hold = 0.25
-	_carpet_acc += got
-	var whole := int(floor(_carpet_acc + 0.0001))
-	if whole > 0:
-		_carpet_acc -= whole
-		carried = mini(carried + whole, hand_capacity)
-
-
-## Wirft ein Popcorn dorthin, wo die Kamera hinschaut.
-func throw_one() -> bool:
-	if carried <= 0:
-		return false
-	_throw_cooldown = THROW_INTERVAL
-	var start := _hand.global_position + Vector3.UP * 0.2
-	_server_throw.rpc_id(1, start, _aim_direction(start) * THROW_SPEED + Vector3.UP * 1.5)
-	Sfx.play("throw")
-	return true
-
-
-@rpc("any_peer", "call_local", "reliable")
-func _server_throw(start: Vector3, velocity_in: Vector3) -> void:
-	if not _sender_is_owner() or carried <= 0:
-		return
-	var hall := _hall()
-	if hall == null or start.distance_to(global_position) > 3.0:
-		return
-	carried -= 1
-	hall.add_popcorn(hall.to_local(start), velocity_in.limit_length(THROW_SPEED * 1.5))
-
-
-## E: Mülleimer → ausleeren, Shop → Shop öffnen.
+## E: Büro / Garderobe in der Nähe, sonst Station unter dem Fadenkreuz benutzen.
 func interact() -> void:
-	if _near is _TrashCan:
-		dump_into_trash()
-	elif _near is _ShopKiosk:
+	if _near is _ShopCounter:
 		shop_requested.emit(_near.lines, _near.shop_title)
 	elif _near is _Wardrobe:
 		wardrobe_requested.emit()
-	elif _near is _ZoneDoor:
-		travel(_near.target_zone)
+	elif _has_target:
+		use_target()
 
 
-## Durch eine Tür gehen: Der Host lädt den Ort und teleportiert die Figur hin.
-func travel(target_zone: int) -> void:
-	Sfx.play("move")
-	_server_travel.rpc_id(1, target_zone)
+## Wäsche hineinlegen (an der Ausgabe: verkaufen), sonst herausnehmen.
+func use_target() -> bool:
+	if not _has_target:
+		return false
+	Sfx.play("pop")
+	_server_use.rpc_id(1, _target)
+	return true
+
+
+func take_target() -> bool:
+	if not _has_target or carried.size() >= capacity:
+		return false
+	Sfx.play("pop")
+	_server_take.rpc_id(1, _target)
+	return true
+
+
+## Linksklick halten: Handarbeit an der Station (alle 0,1 s eine Portion beim Host).
+func try_work() -> bool:
+	if _work_cooldown > 0.0 or not _has_target:
+		return false
+	var factory := _factory()
+	if factory == null or not factory.needs_work(_target):
+		return false
+	_work_cooldown = WORK_STEP
+	_server_work.rpc_id(1, _target)
+	if randf() < 0.3:
+		Sfx.play("scrub")
+	return true
+
+
+func _in_reach(cell: Vector2i) -> bool:
+	var factory := _factory()
+	if factory == null:
+		return false
+	var p := factory.to_global(_Factory.cell_center(cell))
+	return Vector2(p.x - global_position.x, p.z - global_position.z).length() <= REACH + 0.8 + SERVER_REACH_SLACK
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _server_travel(target_zone: int) -> void:
-	if not _sender_is_owner():
+func _server_use(cell: Vector2i) -> void:
+	if not _sender_is_owner() or not _in_reach(cell):
 		return
-	var game := get_tree().get_first_node_in_group("game")
-	if game:
-		game.travel(self, target_zone)
+	var factory := _factory()
+	var items := carried.duplicate()
+	var put := false
+	# So viel hineinlegen, wie passt (an der Ausgabe: alles Verkaufbare).
+	while true:
+		var i := factory.player_put(cell, items)
+		if i < 0:
+			break
+		items.remove_at(i)
+		put = true
+	if put:
+		carried = items
+	else:
+		_take(cell)
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_take(cell: Vector2i) -> void:
+	if _sender_is_owner() and _in_reach(cell):
+		_take(cell)
+
+
+func _take(cell: Vector2i) -> void:
+	var got := _factory().player_take(cell, capacity - carried.size())
+	if got.is_empty():
+		return
+	var items := carried.duplicate()
+	for code in got:
+		items.append(code)
+	carried = items
+
+
+@rpc("any_peer", "call_local", "unreliable_ordered")
+func _server_work(cell: Vector2i) -> void:
+	if not _sender_is_owner() or not _in_reach(cell):
+		return
+	if _factory().work(cell, WORK_STEP * GameState.hand_speed()):
+		working = true
+		_work_hold = 0.25
 
 
 ## Vom Host: Figur an einen anderen Ort setzen (nur der Besitzer bewegt sie).
@@ -591,59 +513,6 @@ func teleport(pos: Vector3, yaw: float) -> void:
 	_last_pos = pos
 
 
-## Fängt an, alles Getragene in den Mülleimer zu leeren, wenn man nah genug dran
-## steht. Wie schnell das geht, bestimmt das Upgrade „Ausleeren“.
-func dump_into_trash() -> bool:
-	if carried <= 0 or dumping or not (_near is _TrashCan):
-		return false
-	_server_dump.rpc_id(1)
-	return true
-
-
-@rpc("any_peer", "call_local", "reliable")
-func _server_dump() -> void:
-	if not _sender_is_owner() or carried <= 0 or dumping or _nearby_trash() == null:
-		return
-	dumping = true
-	_dump_timer = 0.0
-	_dump_acc = 0.0
-	_server_dump_tick(0.0)
-
-
-## Nur auf dem Host: Stück für Stück ausleeren, alle 0,1 s eine Portion.
-## Wer wegläuft, hört auf.
-const DUMP_STEP := 0.1
-func _server_dump_tick(delta: float) -> void:
-	var trash := _nearby_trash()
-	if trash == null or carried <= 0:
-		dumping = false
-		return
-	_dump_timer -= delta
-	if _dump_timer > 0.0:
-		return
-	_dump_timer = DUMP_STEP
-	var amount := carried
-	if dump_rate > 0.0:
-		_dump_acc += dump_rate * DUMP_STEP
-		amount = mini(carried, int(_dump_acc))
-		_dump_acc -= amount
-	if amount <= 0:
-		return
-	trash.deposit(amount)
-	carried -= amount
-	if carried <= 0:
-		dumping = false
-
-
-func _nearby_trash() -> _TrashCan:
-	for trash in get_tree().get_nodes_in_group("trash_can"):
-		var flat: Vector3 = trash.global_position - global_position
-		flat.y = 0
-		if flat.length() <= INTERACT_DISTANCE + SERVER_REACH_SLACK:
-			return trash
-	return null
-
-
 ## Auf dem Host: kommt die Anfrage wirklich vom Spieler, dem diese Figur gehört?
 func _sender_is_owner() -> bool:
 	if not multiplayer.is_server():
@@ -655,27 +524,7 @@ func _sender_is_owner() -> bool:
 	return sender == get_multiplayer_authority()
 
 
-## Der Saal, in dem die Figur gerade ist (null im Foyer und Mitarbeiterraum).
-func _hall() -> _Hall:
-	for h in get_tree().get_nodes_in_group("hall"):
-		if h.location_index == zone:
-			return h
-	return null
-
-
-func _aim_direction(from: Vector3) -> Vector3:
-	var ray_from := camera.global_position
-	var ray_dir := -camera.global_basis.z
-	var target := ray_from + ray_dir * 60.0
-	var query := PhysicsRayQueryParameters3D.create(ray_from, target, _Layers.WORLD)
-	query.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty():
-		target = hit.position
-	return (target - from).normalized()
-
-
-## Sucht Mülleimer oder Shop in Reichweite.
+## Sucht Büro oder Garderobe in Reichweite.
 func _update_near() -> void:
 	var nearest: Node3D = null
 	var best := INF
@@ -688,27 +537,34 @@ func _update_near() -> void:
 			nearest = node
 	if nearest != _near:
 		_near = nearest
-		var hint := ""
-		if _near is _TrashCan:
-			hint = "E: ausleeren"
-		elif _near is _ShopKiosk:
-			hint = "E: %s öffnen" % _near.shop_title
-		elif _near is _Wardrobe:
-			hint = "E: Charakter anpassen"
-		elif _near is _ZoneDoor:
-			hint = _near.hint()
+		_hint_timer = 0.0
+
+
+func _refresh_hint() -> void:
+	var hint := ""
+	if _near is _ShopCounter:
+		hint = "E: %s" % _near.shop_title
+	elif _near is _Wardrobe:
+		hint = "E: Charakter anpassen"
+	elif _has_target and _factory():
+		hint = _factory().describe_use(_target, carried, capacity - carried.size())
+	if hint != _hint:
+		_hint = hint
 		interact_hint_changed.emit(hint)
 
 
 func _update_carry_visual() -> void:
-	var in_hands: bool = GameState.levels.container == 0
-	for i in _hand_pile.size():
-		_hand_pile[i].visible = in_hands and i < carried
-	if _container_fill:
-		var fill := float(carried) / float(hand_capacity)
-		_container_fill.visible = carried > 0
-		_container_fill.scale = Vector3.ONE * lerpf(0.3, 1.0, fill)
-	carried_changed.emit(carried, hand_capacity)
+	if _pile == null:
+		return
+	for c in _pile.get_children():
+		c.queue_free()
+	var shown := mini(carried.size(), MAX_SHOWN)
+	for i in shown:
+		var piece := _Laundry.make_model(carried[i])
+		piece.position = Vector3(sin(i * 2.3) * 0.05, i * 0.085, cos(i * 1.7) * 0.04)
+		piece.rotation.y = i * 0.6
+		_pile.add_child(piece)
+	carried_changed.emit(carried, capacity)
 
 
 # --- Animationen -------------------------------------------------------------
@@ -722,57 +578,30 @@ func _process(delta: float) -> void:
 	var speed := moved.length() / maxf(delta, 0.0001)
 	_move_amount = lerpf(_move_amount, clampf(speed / WALK_SPEED, 0.0, 1.0), clampf(delta * 10.0, 0.0, 1.0))
 	_walk_phase += delta * (4.0 + 7.0 * _move_amount)
-	_grab_kick = move_toward(_grab_kick, 0.0, delta * 7.0)
-	_throw_kick = move_toward(_throw_kick, 0.0, delta * 4.0)
-	_dump_kick = move_toward(_dump_kick, 1.0 if dumping else 0.0, delta * 6.0)
+	_kick = move_toward(_kick, 0.0, delta * 5.0)
 	_land_dip = move_toward(_land_dip, 0.0, delta * 0.6)
 	_sway = _sway.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
-	# Fegen: lokal sofort beim Drücken, bei Mitspielern über `sweeping` vom Host.
-	var wants_sweep := sweeping or (is_local() and input_enabled and not building and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
-		and Input.is_action_pressed("grab") and carried < hand_capacity)
-	_sweep_amount = move_toward(_sweep_amount, 1.0 if wants_sweep else 0.0, delta * 5.0)
-	_sweep_phase += delta * (5.0 + 6.0 * _sweep_amount)
+	# Handarbeit: lokal sofort beim Drücken, bei Mitspielern über `working` vom Host.
+	var wants_work := working or (is_local() and input_enabled and not building and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+		and Input.is_action_pressed("work") and _has_target and _factory() != null and _factory().needs_work(_target))
+	_work_amount = move_toward(_work_amount, 1.0 if wants_work else 0.0, delta * 5.0)
+	_work_phase += delta * (6.0 + 8.0 * _work_amount)
 
-	var grab := sin(_grab_kick * PI)
-	var throw := sin(_throw_kick * PI)
-	# Hand: beim Aufheben nach vorne-unten greifen, beim Werfen ausholen und schleudern.
-	_hand.position = Vector3(0.45, 0.95, -0.35) + Vector3(-0.05 * grab, -0.12 * grab + 0.25 * throw, -0.25 * grab - 0.2 * throw)
-	_hand.rotation.x = -0.8 * throw
-	var swing := sin(_sweep_phase)
-	if GameState.levels.tool == 0:
-		# Mit der Hand: runter zum Boden und hin und her wischen.
-		# In der Ich-Perspektive nicht so tief, sonst ist die Hand aus dem Bild.
-		var reach := Vector3(swing * 0.3 - 0.2, -0.12, -0.3) if is_local() else Vector3(swing * 0.3 - 0.15, -0.55, -0.35)
-		_hand.position += reach * _sweep_amount
-		_hand.rotation.z = swing * 0.5 * _sweep_amount
-	# Ausleeren: Hand und Behälter nach vorne kippen und schütteln.
-	var shake := sin(_walk_phase * 9.0) * 0.08 * _dump_kick
-	_hand.rotation.x += -1.2 * _dump_kick + shake
-	_hand.position.y += 0.15 * _dump_kick
-	if _container_visual:
-		_container_visual.rotation.x = -1.0 * _dump_kick + shake
-	if _tool_visual:
-		# Um die Hände drehen: Besen schwingt hin und her, Sauger schiebt vor und zurück.
-		var pivot := Vector3(0.45, 1.0, -0.3)
-		var yaw := 0.15 * grab
-		var pitch := 0.0
-		var push := Vector3.ZERO
-		if GameState.levels.tool == 1:
-			yaw += swing * 0.6 * _sweep_amount
-			# Selbst sieht man den Besenkopf vorne im Bild hin und her wischen.
-			pitch = (0.55 if is_local() else -0.12) * _sweep_amount
-			push = Vector3(swing * 0.12, 0, -0.1) * _sweep_amount
-		else:
-			yaw += swing * 0.18 * _sweep_amount
-			pitch = (0.35 if is_local() else 0.0) * _sweep_amount
-			push = Vector3(0, 0, sin(_sweep_phase * 2.0) * 0.18 - 0.1) * _sweep_amount
-		var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
-		_tool_visual.transform = Transform3D(b, pivot - b * pivot + push)
+	var kick := sin(_kick * PI)
+	# Hände: halten den Stapel; beim Arbeiten kreisen sie vorne (schrubben, bügeln).
+	for i in _hands.size():
+		var s := -1.0 if i == 0 else 1.0
+		var base := Vector3(s * 0.36, 0.95, -0.35)
+		var circle := Vector3(cos(_work_phase + i * PI) * 0.12, sin(_work_phase * 2.0 + i) * 0.05, sin(_work_phase + i * PI) * 0.08)
+		var work_pos := Vector3(s * 0.18, 0.85 if is_local() else 0.95, -0.7) + circle
+		_hands[i].position = base.lerp(work_pos, _work_amount) + Vector3(0, 0.08 * kick, -0.12 * kick)
+	if _holder:
+		_holder.position.y = _holder_base_y() + 0.05 * kick - 0.15 * _work_amount
+		_holder.visible = _work_amount < 0.95 or carried.size() > 0
 
 	if is_local():
 		var bob := _move_amount * (1.0 if is_on_floor() else 0.2)
-		camera.position = Vector3(cos(_walk_phase) * 0.035 * bob + swing * 0.012 * _sweep_amount,
-			absf(sin(_walk_phase)) * 0.06 * bob - _land_dip - 0.04 * _sweep_amount, 0)
+		camera.position = Vector3(cos(_walk_phase) * 0.035 * bob, absf(sin(_walk_phase)) * 0.06 * bob - _land_dip, 0)
 		_gear.position = VIEWMODEL_OFFSET + Vector3(
 			-_sway.x * 0.6 + cos(_walk_phase) * 0.02 * bob,
 			_sway.y * 0.6 - absf(sin(_walk_phase)) * 0.03 * bob - _land_dip * 0.5,
@@ -782,6 +611,18 @@ func _process(delta: float) -> void:
 		# Mitspieler watscheln beim Laufen und hüpfen leicht.
 		_body.rotation.z = sin(_walk_phase) * 0.12 * _move_amount
 		_body.position.y = absf(sin(_walk_phase)) * 0.1 * _move_amount
-		_body.rotation.x = 0.08 * grab - 0.1 * throw
+		_body.rotation.x = 0.1 * _work_amount
 		_gear.rotation.z = _body.rotation.z
 		_gear.position.y = _body.position.y
+
+
+func _holder_base_y() -> float:
+	var lower := 0.12 if is_local() else 0.0
+	match GameState.levels.korb:
+		0:
+			return 0.88 - lower
+		1:
+			return 0.8 - lower
+		2:
+			return 0.55 - lower
+	return 0.45 - lower

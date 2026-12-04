@@ -17,7 +17,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var bg := ColorRect.new()
-	bg.color = Color(0.12, 0.05, 0.15)
+	bg.color = Color(0.08, 0.16, 0.28)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
@@ -29,9 +29,9 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 18)
 	center.add_child(box)
 
-	var title := _label(ProjectSettings.get_setting("application/config/name"), 64, Color(1.0, 0.85, 0.2))
+	var title := _label(ProjectSettings.get_setting("application/config/name"), 64, Color(0.55, 0.85, 1.0))
 	box.add_child(title)
-	box.add_child(_label("Sammelt das Popcorn, bevor der Saal darin versinkt!", 26, Color(0.9, 0.85, 0.95)))
+	box.add_child(_label("Vom Waschbecken zum Wäscherei-Imperium: Bis die ganze Welt saubere Klamotten hat!", 26, Color(0.9, 0.85, 0.95)))
 
 	box.add_child(_label("Dein Name", 24, Color.WHITE, false))
 	_name_edit = _line_edit(Net.player_name if Net.player_name != "Spieler" else "")

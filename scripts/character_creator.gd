@@ -1,4 +1,3 @@
-class_name CharacterCreator
 extends CanvasLayer
 ## Charakter-Editor: links das Menü, rechts sieht man die eigene Figur von vorne.
 ## Öffnet sich beim Spielstart und an der Garderobe im Mitarbeiterraum.
@@ -37,7 +36,7 @@ func _ready() -> void:
 	vbox.add_theme_constant_override("separation", 16)
 	panel.add_child(vbox)
 	vbox.add_child(_label("Dein Charakter", 46, Color(1.0, 0.85, 0.2)))
-	vbox.add_child(_label("So sieht dich dein Team beim Putzen.", 22, Color(0.85, 0.85, 0.9)))
+	vbox.add_child(_label("So sieht dich dein Team beim Wäschewaschen.", 22, Color(0.85, 0.85, 0.9)))
 
 	for key in _Appearance.ORDER:
 		var row := HBoxContainer.new()

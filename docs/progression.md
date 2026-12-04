@@ -1,105 +1,61 @@
-# Fortschritt, Level und Ende
+# Fortschritt und Werte
 
-## Ablauf
+Alle Zahlen stehen in `scripts/upgrades.gd` (Upgrades), `scripts/machines.gd`
+(Stationen) und `scripts/laundry.gd` (Wäsche). Hier die Übersicht zum Balancing.
 
-1. **Mitarbeiterraum:** Jedes Spiel startet hier. Beim Start öffnet sich der
-   Charakter-Editor. Im Raum gibt es die Garderobe (Aussehen ändern), die Popcorn-Theke
-   (Shop) und die Tür „Zum Foyer“.
-2. **Foyer (Open World):** An der Nordwand führen neun Türen in die Säle der drei Kinos.
-   Auf jeder Tür steht, was ein Popcorn dort wert ist und wie viel noch liegt (oder
-   „SAUBER ✓“). Dazu gibt es einen Shop und die Kellertreppe (dort entsteht die
-   Popcorn-Fabrik). Jeder Spieler geht, wohin er will; im Koop können alle in
-   verschiedenen Sälen putzen.
-3. **Saal:** Jeder Saal ist anfangs randvoll mit Popcorn: Der ganze Boden ist ein Popcorn-Teppich, dazu liegen einzelne
-   Stücke und Häufchen auf Boden, Sitzen und Bühne. Oben zeigt ein Balken, wie viel
-   noch liegt. Es fällt nichts nach.
-   - **Fegen:** Linksklick halten fegt dort, wo das Fadenkreuz auf den Boden zeigt, und
-     zieht sichtbare Bahnen in den Teppich. Breite der Bahn je Werkzeug: Hand 0,3 m,
-     Besen 0,55 m, Staubsauger 0,75 m, Industriesauger 1 m, Riesensauger 1,5 m (Radius).
-     Gefegtes landet in Hand bzw. Behälter. Drohnen fegen den Teppich, wenn keine
-     einzelnen Stücke mehr herumliegen.
-   Verlässt man einen Saal, wird er nach ein paar Sekunden ohne Spieler entladen; sein
-   Stand (Teppich, einzelne Stücke) wird gemerkt und beim nächsten Betreten wiederhergestellt.
-4. **Saal sauber:** Liegt nichts mehr herum und hat niemand im Saal Popcorn in der Hand,
-   gibt es „Saal sauber!“. Man bleibt im Saal und geht selbst weiter.
-5. **Ende:** Sind alle neun Säle sauber, ist das Spiel geschafft: Abspann mit Statistik
-   (weggeräumtes Popcorn, Spielzeit, Team). Danach kann man weiterspielen.
+## Wäsche
 
-## Säle
+Preis an der Ausgabe = Grundpreis (Kundschaft) × Art × Zustand.
 
-Popcorn = so viel steckt im Teppich; dazu kommt die Hälfte davon als einzelne Stücke.
+| Zustand | Faktor |
+|---|---|
+| schmutzig | wird nicht angenommen |
+| nass (gewaschen) | ×1 |
+| trocken | ×2 |
+| gebügelt | ×3 |
+| gefaltet | ×5 |
 
-| # | Kino | Saal | Popcorn | $ pro Popcorn | Größe |
-|---|---|---|---|---|---|
-| 1 | Kino Sternchen | Saal 1 | 900 | 1 | 18 × 22 m |
-| 2 | Kino Sternchen | Saal 2 | 1.200 | 2 | 22 × 26 m |
-| 3 | Kino Sternchen | Saal 3 | 1.500 | 3 | 26 × 30 m |
-| 4 | Multiplex am Markt | Saal 1 | 1.800 | 5 | 28 × 32 m |
-| 5 | Multiplex am Markt | Saal 2 | 2.100 | 8 | 32 × 36 m |
-| 6 | Multiplex am Markt | IMAX-Saal | 2.400 | 12 | 36 × 40 m |
-| 7 | Popcorn-Palast | Saal Gold | 2.700 | 20 | 40 × 44 m |
-| 8 | Popcorn-Palast | Saal Diamant | 3.000 | 30 | 44 × 48 m |
-| 9 | Popcorn-Palast | Der Riesensaal | 3.500 | 50 | 50 × 56 m |
-
-Säle kann man nicht kaufen, man muss sie freiputzen. Upgrades bleiben erhalten.
-
-## Upgrades (Shop an der Popcorn-Theke im Mitarbeiterraum, im Foyer und in jedem Saal)
-
-- **Werkzeug:** Hand → Besen (40) → Staubsauger (250) → Industriesauger (3.000) → Riesensauger (40.000)
-- **Behälter:** Hände 5 → Eimer 20 (30) → Müllsack 60 (150) → Schubkarre 200 (1.500) → Container-Rucksack 1000 (20.000)
-- **Ausleeren:** wie schnell der Behälter am Mülleimer leer wird. Langsam kippen 8/s →
-  Schnellkipper 25/s (60) → Klappboden 80/s (400) → Turbo-Rutsche 250/s (2.500) →
-  Sofort-Entleerer, alles auf einmal (15.000). Wer beim Ausleeren wegläuft, hört auf.
-- **Drohnen:** 1 / 2 / 3 / 4 / 6 Drohnen (500 bis 25.000). Sie sammeln selbstständig und fliegen zum nächsten Mülleimer.
-
-## Popcorn-Recycling-Fabrik (Keller)
-
-Die Treppe im Foyer führt in den Keller. Am Fabrik-Pult gibt es zwei Upgrade-Linien:
-
-- **Fabrik:** Stufe 1 „Rutschen + Sortierband“ (300 $) schließt alle Mülleimer an den
-  Keller an. Ab dann gibt es am Mülleimer kein Geld mehr sofort: Das Popcorn rutscht aufs
-  Förderband, läuft durch die gekauften Maschinen und wird am Kiosk im Foyer verkauft,
-  zum Saal-Preis mal Fabrik-Faktor. Jede Maschine erhöht den Faktor:
-  Sortierband ×1,3 → Waschanlage ×1,7 (1.200) → Neu-Popper ×2,4 (5.000) →
-  Karamell-Glasur ×3,3 (18.000) → Tüten-Abfüller ×4,5 (60.000).
-- **Förderband:** wie viel pro Sekunde verarbeitet wird. Handkurbel 5/s → Motor-Band
-  12/s (400) → Schnellband 30/s (2.500) → Doppelband 75/s (12.000) → Turbo-Band 200/s (40.000).
-  Was das Band nicht schafft, wartet im Lager und wird später verkauft (auch nach dem Laden).
-
-Die Fabrik läuft immer, egal wo man gerade ist. Die Tafel im Keller und der Kiosk im
-Foyer zeigen Lager, Faktor und Verkäufe.
-
-Alle Werte: `scripts/upgrades.gd` und `scripts/locations.gd`.
-
-## Bauen im Saal (Förderbänder, Saugrohre)
-
-Mit **B** schaltet man in einem Saal den Bau-Modus an. Gebaut wird auf einem 1-m-Raster
-am Boden (nicht auf Sitzen, Bühne, an Shop oder Ausgang); eine grüne Vorschau zeigt, ob
-es passt. **1–3** wählt das Bauteil, **R** dreht, **Linksklick** baut, **Rechtsklick**
-reißt ab (die Hälfte des Preises kommt zurück, Popcorn darauf fällt herunter).
-
-| Bauteil | Preis | Was es tut |
+| Art | Faktor | ab Kundschaft |
 |---|---|---|
-| Förderband | 25 $ | Schiebt Popcorn Feld für Feld in Pfeilrichtung, 5 pro Sekunde, bis zu 4 Stück pro Feld. |
-| Saugrohr | 400 $ | Saugt Teppich und einzelne Stücke im Umkreis von 1,6 m ein (8 pro Sekunde, Puffer 30) und gibt sie vorne aufs Band. |
-| Mülleimer | 150 $ | Ein zusätzlicher, echter Mülleimer als Ziel für Bänder. |
+| Socke | ×1 | Start |
+| T-Shirt | ×1,5 | Start |
+| Hose | ×2 | Zeitungsanzeige |
+| Hemd | ×3 | Radiowerbung |
+| Abendkleid | ×5 | Weltweite Kampagne |
 
-Zeigt ein Band oder Saugrohr direkt auf einen Mülleimer (gebaut oder fest im Saal),
-landet das Popcorn darin und bringt Geld, mit Fabrik geht es weiter in den Keller.
-Bauten bleiben im Saal, auch nach dem Verlassen und im Spielstand. Popcorn auf Bändern
-zählt zum Saal: Er ist erst sauber, wenn auch die Bänder leer sind.
+## Stationen (Bau-Modus, Taste B)
 
-## Charakter
+| Station | Preis | nimmt | Zeit pro Stück | gleichzeitig | Strom |
+|---|---|---|---|---|---|
+| Förderband | 10 $ | alles | 1 Feld/s (Upgrade) | 3 | – |
+| Waschbecken | 60 $ | schmutzig | 3 s Handarbeit | 1 | – |
+| Wäscheleine | 50 $ | nass | 18 s | 4 | – |
+| Waschmaschine | 250 $ | schmutzig | 8 s | 2 | 2 kW |
+| Trockner | 500 $ | nass | 8 s | 2 | 3 kW |
+| Bügelbrett | 120 $ | trocken | 2,5 s Handarbeit | 1 | – |
+| Bügelpresse | 1.500 $ | trocken | 6 s | 2 | 2 kW |
+| Falttisch | 250 $ | gebügelt | 2 s Handarbeit | 1 | – |
+| Faltmaschine | 4.000 $ | gebügelt | 5 s | 2 | 2 kW |
+| Annahme (weitere) | 1.500 $ | – | Kundschaft | 8 warten | – |
+| Ausgabe (weitere) | 500 $ | alles außer schmutzig | sofort | – | – |
 
-Kosmetisch, ohne Einfluss aufs Spiel: Farbe, Hut (Kinomütze, Zylinder, Partyhut, Krone,
-Cowboyhut, keiner), Hutfarbe, Augen (normal, Kulleraugen, müde, Sonnenbrille, Zwinkern)
-und ein Extra (Fliege, Schnurrbart, Schal, Namensschild). Das Aussehen wird pro Rechner
-in `user://settings.cfg` gemerkt und im Koop an alle verteilt (`scripts/appearance.gd`).
+Strom zählt nur für Maschinen, die gerade etwas zu tun haben. Ist der Bedarf größer als
+der Anschluss, laufen alle Maschinen im selben Verhältnis langsamer; ohne Anschluss
+stehen sie. Abreißen gibt den halben Preis zurück. Annahme und Ausgabe vom Start lassen
+sich nicht abreißen.
 
-## Spielstand
+## Upgrades (Büro)
 
-Host bzw. Einzelspieler speichert automatisch (alle 20 Sekunden, nach jedem Kauf, nach
-jedem sauberen Saal, beim Beenden und beim Zurück ins Menü) nach `user://savegame.json`.
-Ein geladenes Spiel startet im Mitarbeiterraum. Jeder Saal behält seinen Stand
-(gefegte Bahnen, einzelne Stücke, sauber ja/nein).
-Gäste speichern nichts; der Fortschritt gehört dem Host.
+| Linie | Stufen (Preis) |
+|---|---|
+| Tragen | Zwei Arme 2 → Wäschekorb 5 (40 $) → Wäschewagen 10 (600 $) → Rollcontainer 20 (5.000 $) |
+| Handarbeit | Kernseife ×1 → Waschbrett ×1,8 (60 $) → Wurzelbürste ×3 (500 $) → Turbo-Schrubber ×5 (4.000 $) |
+| Kundschaft | Nachbarschaft alle 6 s, 5 $ → Flyer 4 s, 8 $ (100 $) → Zeitungsanzeige 2,5 s, 14 $ (900 $) → Radiowerbung 1,5 s, 25 $ (7.000 $) → TV-Spot 0,8 s, 40 $ (45.000 $) → Weltweite Kampagne 0,4 s, 70 $ (300.000 $) |
+| Strom | 0 kW → Hausanschluss 5 kW (150 $) → Starkstrom 15 kW (1.500 $) → Dieselgenerator 40 kW (12.000 $) → Solardach 100 kW (80.000 $) → Mini-Kraftwerk 300 kW (300.000 $) |
+| Förderbänder | ×1 → ×1,8 (400 $) → ×3 (3.500 $) → ×5 (25.000 $) |
+| Maschinen | ×1 → ×1,5 (1.000 $) → ×2,2 (8.000 $) → ×3,5 (50.000 $) → ×6 (250.000 $) |
+| Gebäude | Waschsalon 12 × 10 → Hinterhof-Anbau 16 × 12 (800 $) → Lagerhalle 22 × 16 (6.000 $) → Großwäscherei 30 × 20 (40.000 $) → Wäscherei-Imperium 40 × 26 (250.000 $) |
+
+Alles zusammen kostet rund 1,4 Mio. $. Die Leiste oben im Bild („Saubere Klamotten für
+die Welt“) zeigt den Anteil gekaufter Stufen. Bei 100 % läuft das Abschluss-Video
+(`scripts/cutscene.gd`), danach der Abspann mit Statistik; man kann weiterspielen.

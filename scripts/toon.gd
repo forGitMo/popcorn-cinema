@@ -1,4 +1,3 @@
-class_name Toon
 ## Kleine Helfer für den cartoonigen Platzhalter-Look (einfache Formen, kräftige Farben).
 
 # Per preload statt über globale Klassennamen: Ein veralteter Klassen-Cache
