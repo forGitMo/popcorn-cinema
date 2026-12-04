@@ -23,25 +23,44 @@ const AISLE_WIDTH := 1.8
 const FIRST_ROW_Z := -3.0
 
 var _spawn_timer := 0.0
+var _popcorn_counter := 0
+## Alle Popcorn hängen hier drunter; der Spawner repliziert sie an die Clients.
+var popcorn_root: Node3D
 var _screen_mat: StandardMaterial3D
 ## Bereiche (x_min, z_min, x_max, z_max), in denen Popcorn landen kann.
 var _spawn_zones: Array[Rect2] = []
 
 
 func _ready() -> void:
+	add_to_group("hall")
 	_build_room()
 	_build_screen()
 	_build_seats()
 	_build_trash_cans()
 	_build_shop()
 	_build_lights()
+	_build_popcorn_root()
 	GameState.upgrades_changed.connect(_apply_audience)
 	_apply_audience()
-	for i in start_popcorn:
-		spawn_popcorn()
+	if multiplayer.is_server():
+		for i in start_popcorn:
+			spawn_popcorn()
+
+
+func _build_popcorn_root() -> void:
+	popcorn_root = Node3D.new()
+	popcorn_root.name = "Popcorn"
+	add_child(popcorn_root)
+	var spawner := MultiplayerSpawner.new()
+	spawner.name = "PopcornSpawner"
+	add_child(spawner)
+	spawner.spawn_path = spawner.get_path_to(popcorn_root)
+	spawner.add_spawnable_scene(POPCORN_SCENE.resource_path)
 
 
 func _process(delta: float) -> void:
+	if not multiplayer.is_server():
+		return
 	_spawn_timer += delta
 	if _spawn_timer >= spawn_interval:
 		_spawn_timer = 0.0
@@ -59,14 +78,23 @@ func player_spawn_point() -> Vector3:
 	return Vector3(0, 0.1, depth / 2.0 - 2.5)
 
 
+## Nur auf dem Host: neues Popcorn irgendwo in den Gängen fallen lassen.
 func spawn_popcorn() -> Popcorn:
 	var zone: Rect2 = _spawn_zones[randi() % _spawn_zones.size()]
-	var popcorn: Popcorn = POPCORN_SCENE.instantiate()
-	add_child(popcorn)
-	popcorn.position = Vector3(
+	return add_popcorn(Vector3(
 		randf_range(zone.position.x, zone.end.x),
 		randf_range(0.3, 0.8),
-		randf_range(zone.position.y, zone.end.y))
+		randf_range(zone.position.y, zone.end.y)))
+
+
+## Nur auf dem Host: Popcorn an einer Stelle (im Saal-Koordinatensystem) erzeugen.
+func add_popcorn(pos: Vector3, velocity := Vector3.ZERO) -> Popcorn:
+	var popcorn: Popcorn = POPCORN_SCENE.instantiate()
+	_popcorn_counter += 1
+	popcorn.name = "P%d" % _popcorn_counter
+	popcorn.position = pos
+	popcorn.linear_velocity = velocity
+	popcorn_root.add_child(popcorn)
 	return popcorn
 
 
@@ -135,14 +163,19 @@ func _build_seats() -> void:
 func _build_trash_cans() -> void:
 	var hw := width / 2.0
 	var hd := depth / 2.0
-	for pos in [Vector3(-hw + 1.2, 0, hd - 3.5), Vector3(hw - 1.2, 0, FIRST_ROW_Z - 1.5)]:
+	var positions := [Vector3(-hw + 1.2, 0, hd - 3.5), Vector3(hw - 1.2, 0, FIRST_ROW_Z - 1.5)]
+	for i in positions.size():
+		var pos: Vector3 = positions[i]
 		var trash := TrashCan.new()
+		# Feste Namen, damit RPCs auf allen Rechnern denselben Knoten treffen.
+		trash.name = "Trash%d" % (i + 1)
 		add_child(trash)
 		trash.position = pos
 
 
 func _build_shop() -> void:
 	var shop := ShopKiosk.new()
+	shop.name = "Shop"
 	add_child(shop)
 	shop.position = Vector3(-width / 2.0 + 2.5, 0, depth / 2.0 - 1.0)
 	shop.rotation.y = PI

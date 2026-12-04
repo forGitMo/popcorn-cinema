@@ -11,4 +11,6 @@ for t in "$DIR"/tests/test_*.tscn; do
 	echo "$out" | grep -E "✓|✗|OK:|FEHLGESCHLAGEN|SCRIPT ERROR" || status=1
 	echo "$out" | grep -q "SCRIPT ERROR" && status=1
 done
+echo "== Koop (Host + Gast)"
+GODOT="$GODOT" "$DIR/tests/run_multiplayer_test.sh" || status=1
 exit $status

@@ -4,6 +4,10 @@ extends CharacterBody3D
 ## Linksklick halten: Popcorn in der Nähe aufheben. Rechtsklick (halten): werfen.
 ## E: am Mülleimer ausleeren bzw. am Shop einkaufen.
 ## Werkzeug und Behälter kommen aus den Upgrades (GameState).
+##
+## Koop: Der Knoten heißt wie die Peer-ID seines Spielers. Dieser Spieler steuert
+## Bewegung und Blickrichtung (MoveSync). Alles, was zählt (aufheben, werfen,
+## ausleeren), geht als Anfrage an den Host, der prüft und `carried` setzt (StateSync).
 
 signal carried_changed(count: int, capacity: int)
 ## Text für den Hinweis unten in der Mitte ("" = nichts in der Nähe).
@@ -17,11 +21,24 @@ const MOUSE_SENSITIVITY := 0.0025
 const THROW_INTERVAL := 0.15
 const THROW_SPEED := 10.0
 const INTERACT_DISTANCE := 1.9
-const POPCORN_SCENE := preload("res://scenes/popcorn.tscn")
 
-@export var body_color := Color(0.3, 0.6, 1.0)
+## Eine Farbe pro Spieler (bis zu 6).
+const PLAYER_COLORS := [
+	Color(0.3, 0.6, 1.0), Color(0.35, 0.85, 0.4), Color(0.7, 0.45, 1.0),
+	Color(1.0, 0.8, 0.2), Color(1.0, 0.45, 0.7), Color(0.3, 0.9, 0.9),
+]
+## Toleranz für Netzwerk-Verzögerung bei Reichweiten-Prüfungen auf dem Host.
+const SERVER_REACH_SLACK := 1.5
 
-var carried := 0
+var color_index := 0
+var display_name := "Spieler"
+
+## Vom Host gesetzt und an alle synchronisiert.
+var carried := 0:
+	set(value):
+		carried = value
+		if is_node_ready():
+			_update_carry_visual()
 var hand_capacity := 5
 var grab_interval := 0.12
 ## false, solange z. B. der Shop offen ist.
@@ -44,6 +61,18 @@ var _pickup_area: Area3D
 var _pickup_shape: SphereShape3D
 
 
+func _init() -> void:
+	# Synchronizer müssen schon vor dem Betreten des Baums existieren, damit ihre
+	# Authority in _enter_tree feststeht, bevor das Netzwerk sie registriert.
+	_build_sync()
+
+
+func _enter_tree() -> void:
+	if str(name).is_valid_int():
+		set_multiplayer_authority(str(name).to_int())
+	$StateSync.set_multiplayer_authority(1)
+
+
 func _ready() -> void:
 	add_to_group("player")
 	collision_layer = Layers.PLAYER
@@ -53,6 +82,48 @@ func _ready() -> void:
 	_build_pickup_area()
 	GameState.upgrades_changed.connect(apply_upgrades)
 	apply_upgrades()
+	if is_local():
+		camera.current = true
+	else:
+		_build_name_tag()
+
+
+## Ist das die Figur, die auf diesem Rechner gesteuert wird?
+func is_local() -> bool:
+	return is_multiplayer_authority()
+
+
+func _build_sync() -> void:
+	# Bewegung: gehört dem Spieler selbst.
+	var move := SceneReplicationConfig.new()
+	for prop in [NodePath(".:position"), NodePath(".:rotation")]:
+		move.add_property(prop)
+		move.property_set_spawn(prop, false)
+		move.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	var move_sync := MultiplayerSynchronizer.new()
+	move_sync.name = "MoveSync"
+	move_sync.replication_config = move
+	add_child(move_sync)
+	# Spielstand der Figur: gehört dem Host.
+	var state := SceneReplicationConfig.new()
+	state.add_property(NodePath(".:carried"))
+	state.property_set_spawn(NodePath(".:carried"), false)
+	state.property_set_replication_mode(NodePath(".:carried"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	var state_sync := MultiplayerSynchronizer.new()
+	state_sync.name = "StateSync"
+	state_sync.replication_config = state
+	add_child(state_sync)
+
+
+func _build_name_tag() -> void:
+	var tag := Label3D.new()
+	tag.text = display_name
+	tag.font_size = 48
+	tag.outline_size = 12
+	tag.modulate = PLAYER_COLORS[color_index % PLAYER_COLORS.size()]
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.position.y = 2.2
+	add_child(tag)
 
 
 ## Übernimmt Werkzeug und Behälter aus dem aktuellen Upgrade-Stand.
@@ -82,7 +153,7 @@ func _build_body() -> void:
 	var capsule_mesh := CapsuleMesh.new()
 	capsule_mesh.radius = 0.4
 	capsule_mesh.height = 1.6
-	Toon.mesh(_body, capsule_mesh, body_color, Vector3(0, 0.8, 0))
+	Toon.mesh(_body, capsule_mesh, PLAYER_COLORS[color_index % PLAYER_COLORS.size()], Vector3(0, 0.8, 0))
 	# Große Cartoon-Augen schauen nach vorne (-Z).
 	for side in [-1, 1]:
 		Toon.sphere(_body, 0.12, Color.WHITE, Vector3(0.15 * side, 1.3, -0.32))
@@ -182,7 +253,7 @@ func _build_pickup_area() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not input_enabled:
+	if not input_enabled or not is_local():
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
@@ -197,6 +268,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_local():
+		return
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	elif input_enabled and Input.is_action_just_pressed("jump"):
@@ -233,26 +306,44 @@ func try_grab() -> bool:
 				best = body
 	if best == null:
 		return false
-	best.collect(_hand)
-	carried += 1
 	_grab_cooldown = grab_interval
-	_update_carry_visual()
+	_server_grab.rpc_id(1, best.name)
 	return true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_grab(popcorn_name: String) -> void:
+	if not _sender_is_owner() or carried >= hand_capacity:
+		return
+	var hall := _hall()
+	var popcorn := hall.popcorn_root.get_node_or_null(popcorn_name) as Popcorn if hall else null
+	if popcorn == null or popcorn.collected:
+		return
+	if popcorn.global_position.distance_to(_pickup_area.global_position) > _pickup_shape.radius + SERVER_REACH_SLACK:
+		return
+	popcorn.collect(_hand)
+	carried += 1
 
 
 ## Wirft ein Popcorn dorthin, wo die Kamera hinschaut.
 func throw_one() -> bool:
 	if carried <= 0:
 		return false
-	carried -= 1
 	_throw_cooldown = THROW_INTERVAL
-	_update_carry_visual()
-	var popcorn: Popcorn = POPCORN_SCENE.instantiate()
-	get_parent().add_child(popcorn)
 	var start := _hand.global_position + Vector3.UP * 0.2
-	popcorn.global_position = start
-	popcorn.linear_velocity = _aim_direction(start) * THROW_SPEED + Vector3.UP * 1.5
+	_server_throw.rpc_id(1, start, _aim_direction(start) * THROW_SPEED + Vector3.UP * 1.5)
 	return true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_throw(start: Vector3, velocity_in: Vector3) -> void:
+	if not _sender_is_owner() or carried <= 0:
+		return
+	var hall := _hall()
+	if hall == null or start.distance_to(global_position) > 3.0:
+		return
+	carried -= 1
+	hall.add_popcorn(hall.to_local(start), velocity_in.limit_length(THROW_SPEED * 1.5))
 
 
 ## E: Mülleimer → ausleeren, Shop → Shop öffnen.
@@ -267,10 +358,36 @@ func interact() -> void:
 func dump_into_trash() -> bool:
 	if carried <= 0 or not (_near is TrashCan):
 		return false
-	_near.deposit(carried)
-	carried = 0
-	_update_carry_visual()
+	_server_dump.rpc_id(1)
 	return true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_dump() -> void:
+	if not _sender_is_owner() or carried <= 0:
+		return
+	for trash in get_tree().get_nodes_in_group("trash_can"):
+		var flat: Vector3 = trash.global_position - global_position
+		flat.y = 0
+		if flat.length() <= INTERACT_DISTANCE + SERVER_REACH_SLACK:
+			trash.deposit(carried)
+			carried = 0
+			return
+
+
+## Auf dem Host: kommt die Anfrage wirklich vom Spieler, dem diese Figur gehört?
+func _sender_is_owner() -> bool:
+	if not multiplayer.is_server():
+		return false
+	var sender := multiplayer.get_remote_sender_id()
+	# Lokaler Aufruf auf dem Host (oder offline) liefert 0.
+	if sender == 0:
+		sender = multiplayer.get_unique_id()
+	return sender == get_multiplayer_authority()
+
+
+func _hall() -> Hall:
+	return get_tree().get_first_node_in_group("hall") as Hall
 
 
 func _aim_direction(from: Vector3) -> Vector3:

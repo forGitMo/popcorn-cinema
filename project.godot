@@ -11,13 +11,14 @@ config_version=5
 [application]
 
 config/name="Popcorn Cinema (Arbeitstitel)"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
 
 GameState="*res://scripts/autoload/game_state.gd"
+Net="*res://scripts/autoload/net.gd"
 
 [display]
 

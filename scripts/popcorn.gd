@@ -1,6 +1,8 @@
 class_name Popcorn
 extends RigidBody3D
 ## Ein einzelnes Popcorn. Liegt auf dem Boden, kann aufgehoben und geworfen werden.
+## Physik läuft nur auf dem Host; Clients bekommen die Position synchronisiert
+## (nur wenn sie sich ändert, liegendes Popcorn kostet also keine Bandbreite).
 
 const RADIUS := 0.11
 
@@ -29,6 +31,23 @@ func _ready() -> void:
 	shape.shape = sphere
 	add_child(shape)
 	_build_visual()
+	_build_sync()
+	if not multiplayer.is_server():
+		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		freeze = true
+
+
+func _build_sync() -> void:
+	var config := SceneReplicationConfig.new()
+	config.add_property(NodePath(".:position"))
+	config.property_set_spawn(NodePath(".:position"), true)
+	config.property_set_replication_mode(NodePath(".:position"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	var sync := MultiplayerSynchronizer.new()
+	sync.name = "Sync"
+	sync.replication_interval = 0.05
+	sync.delta_interval = 0.05
+	sync.replication_config = config
+	add_child(sync)
 
 
 ## Ein paar Kugeln zu einem knubbeligen Popcorn zusammengesetzt.
@@ -52,11 +71,25 @@ func _build_visual() -> void:
 	rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
 
 
-## Fliegt kurz zum Ziel (Hand oder Mülleimer) und verschwindet.
+## Nur auf dem Host: Popcorn wird eingesammelt. Alle sehen es zum Ziel fliegen.
 func collect(target: Node3D) -> void:
 	if collected:
 		return
 	collected = true
+	if not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		_play_collect.rpc(get_path_to(target))
+	_animate_to(target, true)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _play_collect(target_path: NodePath) -> void:
+	var target := get_node_or_null(target_path) as Node3D
+	if target and not collected:
+		collected = true
+		_animate_to(target, false)
+
+
+func _animate_to(target: Node3D, free_after: bool) -> void:
 	remove_from_group("popcorn")
 	freeze = true
 	collision_layer = 0
@@ -64,4 +97,7 @@ func collect(target: Node3D) -> void:
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(self, "global_position", target.global_position, 0.12)
 	tween.tween_property(self, "scale", Vector3.ONE * 0.2, 0.12)
-	tween.chain().tween_callback(queue_free)
+	if free_after:
+		tween.chain().tween_callback(queue_free)
+	else:
+		tween.chain().tween_callback(hide)
