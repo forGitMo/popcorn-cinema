@@ -51,6 +51,7 @@ func _host() -> void:
 	var trash: TrashCan = get_tree().get_nodes_in_group("trash_can")[0]
 	for p in get_tree().get_nodes_in_group("popcorn"):
 		p.collect(trash)
+	main.hall.carpet.sweep(Vector2.ZERO, 1000.0, 1.0e9)
 	# Der Gast geht gleich wieder durch die Tür, deshalb den Wechsel mitschreiben.
 	var seen_staff_room := [false]
 	GameState.location_changed.connect(func(): if GameState.in_staff_room: seen_staff_room[0] = true)
@@ -100,6 +101,25 @@ func _client() -> void:
 	_check(player.dump_into_trash(), "Ausleeren angefragt")
 	await _until(func(): return GameState.money > money_after_buy, 5.0)
 	_check(GameState.total_popcorn == 1 and player.carried == 0, "Ausgeleertes Popcorn beim Gast verbucht")
+
+	# Fegen: Gast zieht eine Bahn, der Host leert die Zellen und schickt sie zurück.
+	var carpet = main.hall.carpet
+	var cells_before: int = carpet.remaining_count
+	player.global_position = main.hall.player_spawn_point() + Vector3(0, 0, -3)
+	player.rotation = Vector3.ZERO
+	await _seconds(0.3)
+	for i in 20:
+		player._sweep_cooldown = 0.0
+		player.try_sweep()
+		player.global_position += Vector3(0, 0, -0.08)
+		await get_tree().physics_frame
+	await _until(func(): return player.carried > 0 and carpet.remaining_count < cells_before, 5.0)
+	_check(carpet.remaining_count < cells_before and player.carried > 0, "Gefegte Bahn kommt beim Gast an (%d Zellen)" % (cells_before - carpet.remaining_count))
+	player.global_position = trash.global_position + Vector3(1.0, 0.1, 0)
+	await _seconds(0.4)
+	player.dump_into_trash()
+	await _until(func(): return player.carried == 0, 5.0)
+	_check(player.carried == 0, "Gefegtes Popcorn ausgeleert")
 
 	await _until(func(): return GameState.hall_cleared, 10.0)
 	_check(GameState.hall_cleared, "Gast sieht „Saal sauber“")

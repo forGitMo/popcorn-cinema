@@ -22,7 +22,7 @@ func _run() -> void:
 	var hall: Hall = main.hall
 	var first_width := hall.width
 	_check(hall.location_index == 0 and GameState.popcorn_value() == 1, "Start im ersten Saal, 1 $ pro Popcorn")
-	_check(GameState.hall_total == Locations.HALLS[0].popcorn, "Zähler kennt die Popcorn-Menge (%d)" % GameState.hall_total)
+	_check(GameState.hall_total == hall.carpet_popcorn + hall.loose_popcorn and hall.carpet_popcorn == Locations.HALLS[0].popcorn, "Zähler kennt die Popcorn-Menge (%d)" % GameState.hall_total)
 
 	# Drohne sammelt ohne Spieler.
 	main.player.global_position = Vector3(100, 0, 100)  # außer Reichweite
@@ -35,6 +35,13 @@ func _run() -> void:
 	_check(GameState.money > money_before, "Drohne bringt Popcorn zum Mülleimer (+%d $)" % (GameState.money - money_before))
 	await _seconds(0.3)
 	_check(GameState.hall_remaining < GameState.hall_total, "Restzähler sinkt (%d/%d)" % [GameState.hall_remaining, GameState.hall_total])
+	# Ohne einzelne Stücke fegt die Drohne den Teppich.
+	var trash: TrashCan = get_tree().get_nodes_in_group("trash_can")[0]
+	for p in get_tree().get_nodes_in_group("popcorn"):
+		p.collect(trash)
+	var carpet_before: int = hall.carpet.remaining_count
+	await _until(func(): return hall.carpet.remaining_count < carpet_before, 15.0)
+	_check(hall.carpet.remaining_count < carpet_before, "Drohne fegt den Popcorn-Teppich (%d Zellen)" % (carpet_before - hall.carpet.remaining_count))
 
 	# Saal leer räumen (Abkürzung: alles direkt in den Mülleimer).
 	_clear_hall(main.hall)
@@ -95,6 +102,7 @@ func _clear_hall(hall: Hall) -> void:
 		d.carried = 0
 	for p in get_tree().get_nodes_in_group("popcorn"):
 		p.collect(trash)
+	hall.carpet.sweep(Vector2.ZERO, 1000.0, 1.0e9)
 
 
 func _check(cond: bool, what: String) -> void:

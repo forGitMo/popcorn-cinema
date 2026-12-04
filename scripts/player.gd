@@ -46,7 +46,7 @@ var appearance := {}:
 var carried := 0:
 	set(value):
 		# Animation passend zur Änderung (läuft auf allen Rechnern).
-		if value > carried:
+		if value > carried and not sweeping:
 			_grab_kick = 1.0
 		elif value == carried - 1 and not dumping:
 			_throw_kick = 1.0
@@ -61,6 +61,15 @@ var _dump_timer := 0.0
 var _dump_acc := 0.0
 var _dump_kick := 0.0
 var grab_interval := 0.12
+## Radius der Bahn, die man in den Popcorn-Teppich fegt (aus dem Werkzeug).
+var sweep_radius := 0.3
+## true, solange gefegt wird (vom Host gesetzt, für die Animation bei allen).
+var sweeping := false
+var _sweep_cooldown := 0.0
+var _sweep_hold := 0.0
+var _carpet_acc := 0.0
+var _sweep_phase := 0.0
+var _sweep_amount := 0.0
 ## false, solange z. B. der Shop offen ist.
 var input_enabled := true
 var _grab_cooldown := 0.0
@@ -150,6 +159,9 @@ func _build_sync() -> void:
 	state.add_property(NodePath(".:carried"))
 	state.property_set_spawn(NodePath(".:carried"), false)
 	state.property_set_replication_mode(NodePath(".:carried"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	state.add_property(NodePath(".:sweeping"))
+	state.property_set_spawn(NodePath(".:sweeping"), false)
+	state.property_set_replication_mode(NodePath(".:sweeping"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	state.add_property(NodePath(".:dumping"))
 	state.property_set_spawn(NodePath(".:dumping"), false)
 	state.property_set_replication_mode(NodePath(".:dumping"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
@@ -232,6 +244,7 @@ func apply_upgrades() -> void:
 	var container := GameState.current("container")
 	_pickup_shape.radius = tool.radius
 	grab_interval = tool.interval
+	sweep_radius = tool.sweep
 	hand_capacity = container.capacity
 	dump_rate = GameState.current("dump").rate
 	_build_tool_visual(GameState.levels.tool)
@@ -380,6 +393,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if dumping and multiplayer.is_server():
 		_server_dump_tick(delta)
+	if sweeping and multiplayer.is_server():
+		_sweep_hold -= delta
+		if _sweep_hold <= 0.0:
+			sweeping = false
 	if not is_local():
 		return
 	if not is_on_floor():
@@ -399,9 +416,11 @@ func _physics_process(delta: float) -> void:
 
 	_grab_cooldown -= delta
 	_throw_cooldown -= delta
+	_sweep_cooldown -= delta
 	var mouse_ok := input_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if mouse_ok and Input.is_action_pressed("grab"):
 		try_grab()
+		try_sweep()
 	if mouse_ok and Input.is_action_pressed("throw") and _throw_cooldown <= 0.0:
 		throw_one()
 	_update_near()
@@ -442,6 +461,53 @@ func _server_grab(popcorn_name: String) -> void:
 		return
 	popcorn.collect(_hand)
 	carried += 1
+
+
+const SWEEP_INTERVAL := 0.08
+
+## Fegt den Popcorn-Teppich dort, wo man hinschaut (auf dem Boden vor einem).
+## Der Host leert die Zellen und füllt Hand bzw. Behälter.
+func try_sweep() -> bool:
+	if _sweep_cooldown > 0.0 or carried >= hand_capacity:
+		return false
+	_sweep_cooldown = SWEEP_INTERVAL
+	_server_sweep.rpc_id(1, sweep_point())
+	return true
+
+
+## Punkt auf dem Boden, an dem gefegt wird: wo das Fadenkreuz den Boden trifft,
+## aber nicht weiter als eine Armlänge (plus Werkzeug) weg.
+func sweep_point() -> Vector3:
+	var forward := -global_basis.z
+	forward.y = 0
+	forward = forward.normalized()
+	var dist := 0.7 + sweep_radius
+	var look := -camera.global_basis.z
+	if look.y < -0.1:
+		var hit := camera.global_position + look * (camera.global_position.y - global_position.y) / -look.y
+		var flat := Vector3(hit.x - global_position.x, 0, hit.z - global_position.z)
+		dist = clampf(flat.dot(forward), 0.45 + sweep_radius * 0.5, 1.2 + sweep_radius)
+	return global_position + forward * dist
+
+
+@rpc("any_peer", "call_local", "unreliable_ordered")
+func _server_sweep(at: Vector3) -> void:
+	if not _sender_is_owner() or carried >= hand_capacity:
+		return
+	var hall := _hall()
+	if hall == null or Vector2(at.x - global_position.x, at.z - global_position.z).length() > 1.5 + sweep_radius + SERVER_REACH_SLACK:
+		return
+	var budget := float(hand_capacity - carried)
+	var got: float = hall.sweep_carpet(at, sweep_radius, budget)
+	if got <= 0.0:
+		return
+	sweeping = true
+	_sweep_hold = 0.25
+	_carpet_acc += got
+	var whole := int(floor(_carpet_acc + 0.0001))
+	if whole > 0:
+		_carpet_acc -= whole
+		carried = mini(carried + whole, hand_capacity)
 
 
 ## Wirft ein Popcorn dorthin, wo die Kamera hinschaut.
@@ -611,12 +677,24 @@ func _process(delta: float) -> void:
 	_dump_kick = move_toward(_dump_kick, 1.0 if dumping else 0.0, delta * 6.0)
 	_land_dip = move_toward(_land_dip, 0.0, delta * 0.6)
 	_sway = _sway.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
+	# Fegen: lokal sofort beim Drücken, bei Mitspielern über `sweeping` vom Host.
+	var wants_sweep := sweeping or (is_local() and input_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+		and Input.is_action_pressed("grab") and carried < hand_capacity)
+	_sweep_amount = move_toward(_sweep_amount, 1.0 if wants_sweep else 0.0, delta * 5.0)
+	_sweep_phase += delta * (5.0 + 6.0 * _sweep_amount)
 
 	var grab := sin(_grab_kick * PI)
 	var throw := sin(_throw_kick * PI)
 	# Hand: beim Aufheben nach vorne-unten greifen, beim Werfen ausholen und schleudern.
 	_hand.position = Vector3(0.45, 0.95, -0.35) + Vector3(-0.05 * grab, -0.12 * grab + 0.25 * throw, -0.25 * grab - 0.2 * throw)
 	_hand.rotation.x = -0.8 * throw
+	var swing := sin(_sweep_phase)
+	if GameState.levels.tool == 0:
+		# Mit der Hand: runter zum Boden und hin und her wischen.
+		# In der Ich-Perspektive nicht so tief, sonst ist die Hand aus dem Bild.
+		var reach := Vector3(swing * 0.3 - 0.2, -0.12, -0.3) if is_local() else Vector3(swing * 0.3 - 0.15, -0.55, -0.35)
+		_hand.position += reach * _sweep_amount
+		_hand.rotation.z = swing * 0.5 * _sweep_amount
 	# Ausleeren: Hand und Behälter nach vorne kippen und schütteln.
 	var shake := sin(_walk_phase * 9.0) * 0.08 * _dump_kick
 	_hand.rotation.x += -1.2 * _dump_kick + shake
@@ -624,13 +702,27 @@ func _process(delta: float) -> void:
 	if _container_visual:
 		_container_visual.rotation.x = -1.0 * _dump_kick + shake
 	if _tool_visual:
-		# Besen fegt, Sauger ruckelt beim Einsaugen.
-		_tool_visual.rotation.y = 0.35 * grab * (1.0 if GameState.levels.tool == 1 else 0.2)
-		_tool_visual.position.x = sin(_walk_phase * 7.0) * 0.01 * grab
+		# Um die Hände drehen: Besen schwingt hin und her, Sauger schiebt vor und zurück.
+		var pivot := Vector3(0.45, 1.0, -0.3)
+		var yaw := 0.15 * grab
+		var pitch := 0.0
+		var push := Vector3.ZERO
+		if GameState.levels.tool == 1:
+			yaw += swing * 0.6 * _sweep_amount
+			# Selbst sieht man den Besenkopf vorne im Bild hin und her wischen.
+			pitch = (0.55 if is_local() else -0.12) * _sweep_amount
+			push = Vector3(swing * 0.12, 0, -0.1) * _sweep_amount
+		else:
+			yaw += swing * 0.18 * _sweep_amount
+			pitch = (0.35 if is_local() else 0.0) * _sweep_amount
+			push = Vector3(0, 0, sin(_sweep_phase * 2.0) * 0.18 - 0.1) * _sweep_amount
+		var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+		_tool_visual.transform = Transform3D(b, pivot - b * pivot + push)
 
 	if is_local():
 		var bob := _move_amount * (1.0 if is_on_floor() else 0.2)
-		camera.position = Vector3(cos(_walk_phase) * 0.035 * bob, absf(sin(_walk_phase)) * 0.06 * bob - _land_dip, 0)
+		camera.position = Vector3(cos(_walk_phase) * 0.035 * bob + swing * 0.012 * _sweep_amount,
+			absf(sin(_walk_phase)) * 0.06 * bob - _land_dip - 0.04 * _sweep_amount, 0)
 		_gear.position = VIEWMODEL_OFFSET + Vector3(
 			-_sway.x * 0.6 + cos(_walk_phase) * 0.02 * bob,
 			_sway.y * 0.6 - absf(sin(_walk_phase)) * 0.03 * bob - _land_dip * 0.5,

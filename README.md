@@ -41,7 +41,7 @@ Details zur Technik und zum späteren Steam-Anschluss: [docs/multiplayer.md](doc
 | WASD | laufen |
 | Maus | umsehen |
 | Leertaste | springen |
-| Linksklick halten | Popcorn in der Nähe aufsammeln (Hände fassen 5) |
+| Linksklick halten | Popcorn in der Nähe aufsammeln und den Boden fegen (Hände fassen 5) |
 | Rechtsklick (halten) | Popcorn dorthin werfen, wo das Fadenkreuz hinzeigt |
 | E | am Mülleimer ausleeren, an der Popcorn-Theke den Shop öffnen, im Mitarbeiterraum an der Garderobe den Charakter ändern oder durch die Tür in den Saal gehen |
 | Esc | Pausenmenü: Einstellungen (Maus, Lautstärke, Vollbild) und zurück ins Menü |
@@ -51,12 +51,14 @@ Jedes Popcorn im Mülleimer bringt 1 $. Treffer per Wurf zählen genauso.
 ## Fortschritt
 
 Jedes Spiel startet im Mitarbeiterraum. Durch die Tür geht es in den nächsten Saal, der
-randvoll mit Popcorn ist. Ist alles weggeräumt, geht es zurück in den Mitarbeiterraum und
+randvoll mit Popcorn ist: Der ganze Boden ist bedeckt, beim Fegen entstehen Bahnen. Ist alles weggeräumt, geht es zurück in den Mitarbeiterraum und
 dann in den nächsten, größeren Saal. Drei Kinos mit je drei Sälen; ist der letzte sauber,
 ist das Spiel geschafft. Im Shop gibt es Werkzeuge (bis zum Riesensauger), Behälter (bis
 zum Container-Rucksack), schnelleres Ausleeren und Putz-Drohnen. Der Spielstand wird
 automatisch gespeichert. Alles im Detail: [docs/progression.md](docs/progression.md).
 
+![Popcorn-Teppich](docs/img/popcorn-teppich.png)
+![Fegen zieht Bahnen](docs/img/fegen.png)
 ![Ich-Perspektive im vollen Saal](docs/img/ich-perspektive.png)
 ![Mitarbeiterraum](docs/img/mitarbeiterraum.png)
 ![Charakter-Editor](docs/img/charakter.png)

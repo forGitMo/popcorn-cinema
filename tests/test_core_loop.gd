@@ -59,6 +59,24 @@ func _run() -> void:
 	var on_seats := get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y > 0.5).size()
 	_check(on_seats > 10, "Auch auf den Sitzen liegt Popcorn (%d)" % on_seats)
 	_check(get_tree().get_nodes_in_group("trash_can").size() == 2, "Zwei Mülleimer stehen im Saal")
+	_check(hall.carpet.remaining_popcorn() == Locations.HALLS[0].popcorn, "Boden ist komplett mit Popcorn-Teppich bedeckt (%d)" % hall.carpet.remaining_popcorn())
+	_check(hall.carpet.full_count > 3000, "Teppich hat genug Fläche (%d Zellen)" % hall.carpet.full_count)
+
+	# Fegen zieht eine Bahn in den Teppich und füllt die Hände.
+	player.global_position = hall.player_spawn_point() + Vector3(0, 0, -3)
+	player.rotation = Vector3.ZERO
+	player.carried = 0
+	await _physics_frames(3)
+	var cells_before: int = hall.carpet.remaining_count
+	for i in 30:
+		player._sweep_cooldown = 0.0
+		player.try_sweep()
+		player.global_position += Vector3(0, 0, -0.08)
+		await _physics_frames(1)
+	_check(hall.carpet.remaining_count < cells_before, "Fegen leert Teppich-Zellen (%d weg)" % (cells_before - hall.carpet.remaining_count))
+	_check(player.carried > 0, "Gefegtes Popcorn landet in den Händen (%d)" % player.carried)
+	_check(player.sweeping, "Figur fegt (Animation)")
+	player.carried = 0
 
 	# Aufheben: Spieler direkt neben ein Popcorn stellen.
 	var target: Popcorn = get_tree().get_nodes_in_group("popcorn").filter(func(p): return p.global_position.y < 0.3)[0]
